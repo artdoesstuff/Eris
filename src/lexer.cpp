@@ -1,0 +1,185 @@
+#include "lexer.hpp"
+#include <cctype>
+#include <iostream>
+
+Lexer::Lexer(std::string source)
+    : src(std::move(source)), pos(0), line(1), column(1), hadError(false) {
+
+    keywords = {
+        {"i8", TokenType::TYPE_I8},   {"u8", TokenType::TYPE_U8},
+        {"i16", TokenType::TYPE_I16}, {"i", TokenType::TYPE_I},
+        {"i32", TokenType::TYPE_I32}, {"u", TokenType::TYPE_U},
+        {"u32", TokenType::TYPE_U32}, {"i64", TokenType::TYPE_I64},
+        {"ll", TokenType::TYPE_LL},   {"f", TokenType::TYPE_F},
+        {"d", TokenType::TYPE_D},     {"ld", TokenType::TYPE_LD},
+        {"s", TokenType::TYPE_S},     {"str", TokenType::TYPE_STR},
+        {"b", TokenType::TYPE_B},     {"v", TokenType::TYPE_V},
+        {"true", TokenType::TRUE},    {"false", TokenType::FALSE},
+        {"eq", TokenType::EQ},        {"neq", TokenType::NEQ},
+        {"and", TokenType::AND},        {"or",  TokenType::OR},
+        {"lp", TokenType::LP},        {"flp", TokenType::FLP},
+        {"fn", TokenType::FN},
+        {"chk", TokenType::CHK},      {"el", TokenType::EL},
+        {"in", TokenType::IN},        {"out", TokenType::OUT}
+    };
+}
+
+std::vector<Token> Lexer::tokenize() {
+    while (!isAtEnd()) {
+        scanToken();
+        if (hadError) {
+            return { Token{TokenType::ERROR_TOKEN, "LEX_ERROR", line, column} };
+        }
+    }
+
+    tokens.push_back({TokenType::EOF_TOKEN, "", line, column});
+    return tokens;
+}
+
+char Lexer::advance() {
+    column++;
+    return src[pos++];
+}
+
+char Lexer::peek() const {
+    if (isAtEnd()) return '\0';
+    return src[pos];
+}
+
+void Lexer::addToken(TokenType type, std::string value) {
+    int startColumn = column - (int)value.length();
+    tokens.push_back({type, value, line, startColumn});
+}
+
+bool Lexer::isAtEnd() const {
+    return pos >= src.length();
+}
+
+char Lexer::peekNext() const {
+    if (pos + 1 >= src.length()) return '\0';
+    return src[pos + 1];
+}
+
+void Lexer::scanToken() {
+    char c = advance();
+
+    switch (c) {
+        case ' ': case '\r': case '\t': break;
+        case '\n': line++; column = 1; break;
+
+        case ';': addToken(TokenType::SEMICOLON, ";"); break;
+        case '{': addToken(TokenType::LBRACE, "{"); break;
+        case '}': addToken(TokenType::RBRACE, "}"); break;
+        case ',': addToken(TokenType::COMMA, ","); break;
+        case '(': addToken(TokenType::LPAREN, "("); break;
+        case ')': addToken(TokenType::RPAREN, ")"); break;
+        case '&':
+            if (peek() == '&') {
+                advance();
+                addToken(TokenType::AND, "&&");
+            } else {
+                addToken(TokenType::AMPERSAND, "&");
+            }
+            break;
+
+        case '|':
+            if (peek() == '|') {
+                advance();
+                addToken(TokenType::OR, "||");
+            } else {
+                hadError = true;
+            }
+            break;
+
+        case '+': addToken(TokenType::PLUS, "+"); break;
+        case '-': addToken(TokenType::MINUS, "-"); break;
+        case '*': addToken(TokenType::STAR, "*"); break;
+        case '%': addToken(TokenType::MODULO, "%"); break;
+        case '/':
+            if (peek() == '/') {
+                while (peek() != '\n' && !isAtEnd()) advance();
+            } else {
+                addToken(TokenType::SLASH, "/");
+            }
+            break;
+
+        case '=':
+            if (peek() == '=') { advance(); addToken(TokenType::EQ, "=="); }
+            else { addToken(TokenType::ASSIGN, "="); }
+            break;
+        case '<':
+            if (peek() == '=') { advance(); addToken(TokenType::LESS_EQ, "<="); }
+            else { addToken(TokenType::LESS, "<"); }
+            break;
+        case '>':
+            if (peek() == '=') { advance(); addToken(TokenType::GREATER_EQ, ">="); }
+            else { addToken(TokenType::GREATER, ">"); }
+            break;
+        case '!':
+            if (peek() == '=') { advance(); addToken(TokenType::NEQ, "!="); }
+            else {
+                std::cerr << "Error: Unexpected '!' at " << line << ":" << column << ". Use 'neq' or '!='\n";
+                hadError = true;
+            }
+            break;
+
+        case '"': stringLiteral(); break;
+
+        default:
+            if (std::isdigit(c)) {
+                number();
+            } else if (std::isalpha(c) || c == '_') {
+                identifierOrKeyword();
+            } else {
+                std::cerr << "Error: Unexpected character '" << c << "' at " << line << ":" << column << "\n";
+                hadError = true;
+            }
+            break;
+    }
+}
+
+void Lexer::number() {
+    size_t startPos = pos - 1;
+    bool hasDot = false;
+
+    while (std::isdigit(peek()) || (peek() == '.')) {
+        if (peek() == '.') {
+            if (hasDot) break;
+            hasDot = true;
+        }
+        advance();
+    }
+
+    addToken(TokenType::NUMBER, src.substr(startPos, pos - startPos));
+}
+
+void Lexer::identifierOrKeyword() {
+    size_t startPos = pos - 1;
+    while (std::isalnum(peek()) || peek() == '_') advance();
+
+    std::string text = src.substr(startPos, pos - startPos);
+
+    auto it = keywords.find(text);
+    TokenType type = (it != keywords.end()) ? it->second : TokenType::IDENTIFIER;
+
+    addToken(type, text);
+}
+
+void Lexer::stringLiteral() {
+    size_t startPos = pos;
+
+    while (peek() != '"' && !isAtEnd()) {
+        if (peek() == '\n') { line++; column = 1; }
+        advance();
+    }
+
+    if (isAtEnd()) {
+        std::cerr << "Error: Unterminated string at line " << line << "\n";
+        hadError = true;
+        return;
+    }
+
+    std::string value = src.substr(startPos, pos - startPos);
+    advance();
+    addToken(TokenType::STRING_LITERAL, value);
+}
