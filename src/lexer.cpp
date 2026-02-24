@@ -6,21 +6,22 @@ Lexer::Lexer(std::string source)
     : src(std::move(source)), pos(0), line(1), column(1), hadError(false) {
 
     keywords = {
-        {"i8", TokenType::TYPE_I8},   {"u8", TokenType::TYPE_U8},
-        {"i16", TokenType::TYPE_I16}, {"i", TokenType::TYPE_I},
-        {"i32", TokenType::TYPE_I32}, {"u", TokenType::TYPE_U},
-        {"u32", TokenType::TYPE_U32}, {"i64", TokenType::TYPE_I64},
-        {"ll", TokenType::TYPE_LL},   {"f", TokenType::TYPE_F},
-        {"d", TokenType::TYPE_D},     {"ld", TokenType::TYPE_LD},
-        {"s", TokenType::TYPE_S},     {"str", TokenType::TYPE_STR},
-        {"b", TokenType::TYPE_B},     {"v", TokenType::TYPE_V},
-        {"true", TokenType::TRUE},    {"false", TokenType::FALSE},
-        {"eq", TokenType::EQ},        {"neq", TokenType::NEQ},
+        {"i8", TokenType::TYPE_I8},     {"u8", TokenType::TYPE_U8},
+        {"i16", TokenType::TYPE_I16},   {"i", TokenType::TYPE_I},
+        {"i32", TokenType::TYPE_I32},   {"u", TokenType::TYPE_U},
+        {"u32", TokenType::TYPE_U32},   {"i64", TokenType::TYPE_I64},
+        {"ll", TokenType::TYPE_LL},     {"f", TokenType::TYPE_F},
+        {"d", TokenType::TYPE_D},       {"ld", TokenType::TYPE_LD},
+        {"s", TokenType::TYPE_S},       {"str", TokenType::TYPE_STR},
+        {"b", TokenType::TYPE_B},       {"v", TokenType::TYPE_V},
+        {"true", TokenType::TRUE},      {"false", TokenType::FALSE},
+        {"eq", TokenType::EQ},          {"neq", TokenType::NEQ},
         {"and", TokenType::AND},        {"or",  TokenType::OR},
-        {"lp", TokenType::LP},        {"flp", TokenType::FLP},
-        {"fn", TokenType::FN},
-        {"chk", TokenType::CHK},      {"el", TokenType::EL},
-        {"in", TokenType::IN},        {"out", TokenType::OUT}
+        {"lp", TokenType::LP},          {"flp", TokenType::FLP},
+        {"fn", TokenType::FN},          {"ret", TokenType::RET},
+        {"chk", TokenType::CHK},        {"el", TokenType::EL},
+        {"nil", TokenType::NIL},        {"add", TokenType::ADD},
+        {"in", TokenType::IN},          {"out", TokenType::OUT}
     };
 }
 
@@ -71,8 +72,11 @@ void Lexer::scanToken() {
         case '{': addToken(TokenType::LBRACE, "{"); break;
         case '}': addToken(TokenType::RBRACE, "}"); break;
         case ',': addToken(TokenType::COMMA, ","); break;
+        case '.': addToken(TokenType::DOT, "."); break;
         case '(': addToken(TokenType::LPAREN, "("); break;
         case ')': addToken(TokenType::RPAREN, ")"); break;
+        case '[': addToken(TokenType::LBRACKET, "["); break;
+        case ']': addToken(TokenType::RBRACKET, "]"); break;
         case '&':
             if (peek() == '&') {
                 advance();

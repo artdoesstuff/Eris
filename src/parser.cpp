@@ -2,40 +2,70 @@
 
 std::string VarDeclNode::toCPP() const {
     std::string cppType;
-    switch (varType) {
-        case TokenType::TYPE_I8:    cppType = "int8_t"; break;
-        case TokenType::TYPE_U8:    cppType = "uint8_t"; break;
-        case TokenType::TYPE_I16:   cppType = "int16_t"; break;
-        case TokenType::TYPE_I:
-        case TokenType::TYPE_I32:   cppType = "int32_t"; break;
-        case TokenType::TYPE_U:
-        case TokenType::TYPE_U32:   cppType = "uint32_t"; break;
-        case TokenType::TYPE_I64:   cppType = "int64_t"; break;
-        case TokenType::TYPE_LL:    cppType = "long long"; break;
-        case TokenType::TYPE_F:     cppType = "float"; break;
-        case TokenType::TYPE_D:     cppType = "double"; break;
-        case TokenType::TYPE_LD:    cppType = "long double"; break;
-        case TokenType::TYPE_S:     cppType = "std::string"; break;
-        case TokenType::TYPE_B:     cppType = "bool"; break;
-        case TokenType::TYPE_V:     cppType = "std::vector<int>"; break;
-        default: cppType = "auto"; break;
+    if (isCustomType) {
+        cppType = customTypeName;
+    } else {
+        switch (primitiveType) {
+            case TokenType::TYPE_I8:    cppType = "int8_t"; break;
+            case TokenType::TYPE_U8:    cppType = "uint8_t"; break;
+            case TokenType::TYPE_I16:   cppType = "int16_t"; break;
+            case TokenType::TYPE_I:
+            case TokenType::TYPE_I32:   cppType = "int32_t"; break;
+            case TokenType::TYPE_U:
+            case TokenType::TYPE_U32:   cppType = "uint32_t"; break;
+            case TokenType::TYPE_I64:   cppType = "int64_t"; break;
+            case TokenType::TYPE_LL:    cppType = "long long"; break;
+            case TokenType::TYPE_F:     cppType = "float"; break;
+            case TokenType::TYPE_D:     cppType = "double"; break;
+            case TokenType::TYPE_LD:    cppType = "long double"; break;
+            case TokenType::TYPE_S:     cppType = "std::string"; break;
+            case TokenType::TYPE_B:     cppType = "bool"; break;
+            case TokenType::TYPE_V:     cppType = "void"; break;
+            default: cppType = "auto"; break;
+        }
     }
 
-    return cppType + " " + identifier + " = " + expression + ";\n";
+    if (isArray) cppType = "std::vector<" + cppType + ">";
+    std::string outExpr = expression.empty() ? "" : " = " + expression;
+    return cppType + " " + identifier + outExpr + ";\n";
 }
 
-std::string StructDeclNode::toCPP() const {
-    return "struct " + identifier + " {\n};\n";
-}
-
-Parser::Parser(std::vector<Token> tokens) : tokens(std::move(tokens)) {}
+Parser::Parser(std::vector<Token> tokens, std::set<std::string>* included)
+    : tokens(std::move(tokens)), includedFiles(included ? included : &localIncluded) {}
 
 std::unique_ptr<ProgramNode> Parser::parse() {
     auto program = std::make_unique<ProgramNode>();
 
     while (!isAtEnd() && peek().type != TokenType::EOF_TOKEN) {
+        if (match({TokenType::ADD})) {
+            Token fileNameToken = consume(TokenType::STRING_LITERAL, "Expected file path string after 'add'.");
+            std::string filePath = fileNameToken.value;
+
+            if (check(TokenType::SEMICOLON)) advance();
+
+            if (includedFiles->count(filePath)) continue;
+            includedFiles->insert(filePath);
+
+            std::ifstream file(filePath);
+            if (!file.is_open()) throw std::runtime_error("Could not open file: " + filePath);
+
+            std::string source((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+
+            Lexer libLexer(source);
+            auto libTokens = libLexer.tokenize();
+
+            Parser libParser(libTokens, includedFiles);
+            auto libAST = libParser.parse();
+
+            for (auto& g : libAST->globals) {
+                program->globals.push_back(std::move(g));
+            }
+
+            continue;
+        }
+
         if (auto stmt = declaration()) {
-            if (dynamic_cast<FnDeclNode*>(stmt.get())) {
+            if (dynamic_cast<FnDeclNode*>(stmt.get()) || dynamic_cast<StructDeclNode*>(stmt.get())) {
                 program->globals.push_back(std::move(stmt));
             } else {
                 program->mainBlock.push_back(std::move(stmt));
@@ -47,57 +77,74 @@ std::unique_ptr<ProgramNode> Parser::parse() {
 
 std::unique_ptr<ASTNode> Parser::declaration() {
     try {
-        if (match({
-            TokenType::TYPE_I8, TokenType::TYPE_U8, TokenType::TYPE_I16,
-            TokenType::TYPE_I, TokenType::TYPE_I32, TokenType::TYPE_U,
-            TokenType::TYPE_U32, TokenType::TYPE_I64, TokenType::TYPE_LL,
-            TokenType::TYPE_F, TokenType::TYPE_D, TokenType::TYPE_LD,
-            TokenType::TYPE_S, TokenType::TYPE_B, TokenType::TYPE_V
-        })) {
-            return varDeclaration(previous().type);
-        }
+        if (matchPrimitiveType()) return varDeclaration(previous().type);
 
         if (match({TokenType::TYPE_STR})) return structDeclaration();
         if (match({TokenType::FN})) return fnDeclaration();
+        if (match({TokenType::RET})) {
+            auto node = std::make_unique<ReturnNode>();
+            node->expression = collectExpression(TokenType::SEMICOLON);
+            consume(TokenType::SEMICOLON, "Expected ';' after return.");
+            return node;
+        }
 
         if (match({TokenType::OUT})) return outputDeclaration();
         if (match({TokenType::IN}))  return inputDeclaration();
-
         if (match({TokenType::CHK})) return chkDeclaration();
         if (match({TokenType::LP}))  return lpDeclaration();
         if (match({TokenType::FLP})) return flpDeclaration();
 
         if (match({TokenType::IDENTIFIER})) {
-            std::string name = previous().value;
+            std::string target = previous().value;
+
+            bool isCustomDecl = false;
+            if (check(TokenType::IDENTIFIER)) isCustomDecl = true;
+            if (check(TokenType::LBRACKET) && checkNext(TokenType::RBRACKET)) isCustomDecl = true;
+
+            if (isCustomDecl) {
+                auto node = std::make_unique<VarDeclNode>();
+                node->isCustomType = true;
+                node->customTypeName = target;
+                if (match({TokenType::LBRACKET})) {
+                    consume(TokenType::RBRACKET, "Expected ']'.");
+                    node->isArray = true;
+                }
+                node->identifier = consume(TokenType::IDENTIFIER, "Expected variable name.").value;
+                if (match({TokenType::ASSIGN})) node->expression = collectExpression(TokenType::SEMICOLON);
+                consume(TokenType::SEMICOLON, "Expected ';'.");
+                return node;
+            }
+
+            while (check(TokenType::DOT) || check(TokenType::LBRACKET)) {
+                if (match({TokenType::DOT})) {
+                    target += "." + consume(TokenType::IDENTIFIER, "Expected member name.").value;
+                } else if (match({TokenType::LBRACKET})) {
+                    target += "[" + collectExpression(TokenType::RBRACKET) + "]";
+                    consume(TokenType::RBRACKET, "Expected ']'.");
+                }
+            }
 
             if (match({TokenType::LPAREN})) {
-                auto node = std::make_unique<FnCallNode>();
-                node->name = name;
-
-                if (!check(TokenType::RPAREN)) {
-                    do {
-                        std::string arg = collectArgument();
-                        node->args.push_back(arg);
-                    } while (match({TokenType::COMMA}));
-                }
-
-                consume(TokenType::RPAREN, "Expected ')' after arguments.");
-                consume(TokenType::SEMICOLON, "Expected ';' after function call.");
+                auto node = std::make_unique<AssignNode>();
+                std::string args = "";
+                if (!check(TokenType::RPAREN)) args = collectExpression(TokenType::RPAREN);
+                consume(TokenType::RPAREN, "Expected ')'.");
+                consume(TokenType::SEMICOLON, "Expected ';'.");
+                node->identifier = target + "(" + args + ")";
+                node->expression = "";
                 return node;
             }
 
             consume(TokenType::ASSIGN, "Expected '=' for assignment.");
             std::string expr = collectExpression(TokenType::SEMICOLON);
             consume(TokenType::SEMICOLON, "Expected ';'.");
-
             auto node = std::make_unique<AssignNode>();
-            node->identifier = name;
+            node->identifier = target;
             node->expression = expr;
             return node;
         }
 
-        throw std::runtime_error("Unexpected token: " + peek().value);
-
+        throw std::runtime_error("Unexpected token.");
     } catch (const std::runtime_error& error) {
         std::cerr << "Parser Error at line " << peek().line << ": " << error.what() << "\n";
         hadError = true;
@@ -107,87 +154,111 @@ std::unique_ptr<ASTNode> Parser::declaration() {
 }
 
 std::unique_ptr<ASTNode> Parser::varDeclaration(TokenType type) {
+    bool isArray = false;
+    if (match({TokenType::LBRACKET})) {
+        consume(TokenType::RBRACKET, "Expected ']'.");
+        isArray = true;
+    }
     Token name = consume(TokenType::IDENTIFIER, "Expected variable name.");
-    consume(TokenType::ASSIGN, "Expected '=' after variable name.");
-
-    std::string expr = collectExpression(TokenType::SEMICOLON);
+    std::string expr = "";
+    if (match({TokenType::ASSIGN})) expr = collectExpression(TokenType::SEMICOLON);
     consume(TokenType::SEMICOLON, "Expected ';' after declaration.");
 
     auto node = std::make_unique<VarDeclNode>();
-    node->varType = type;
+    node->primitiveType = type;
+    node->isArray = isArray;
     node->identifier = name.value;
-    node->expression = expr;
-
-    return node;
-}
-
-std::unique_ptr<ASTNode> Parser::assignmentDeclaration() {
-    std::string name = previous().value;
-    consume(TokenType::ASSIGN, "Expected '=' for assignment.");
-
-    std::string expr = collectExpression(TokenType::SEMICOLON);
-    consume(TokenType::SEMICOLON, "Expected ';'.");
-
-    auto node = std::make_unique<AssignNode>();
-    node->identifier = name;
     node->expression = expr;
     return node;
 }
 
 std::unique_ptr<ASTNode> Parser::structDeclaration() {
     Token name = consume(TokenType::IDENTIFIER, "Expected struct name.");
-    consume(TokenType::LBRACE, "Expected '{' before struct body.");
-    consume(TokenType::RBRACE, "Expected '}' after struct body.");
-    consume(TokenType::SEMICOLON, "Expected ';' after struct declaration.");
+    consume(TokenType::LBRACE, "Expected '{'.");
 
     auto node = std::make_unique<StructDeclNode>();
     node->identifier = name.value;
+
+    while (!check(TokenType::RBRACE) && !isAtEnd()) {
+        if (matchPrimitiveType()) {
+            TokenType fType = previous().type;
+            Token fName = consume(TokenType::IDENTIFIER, "Expected field name.");
+            consume(TokenType::SEMICOLON, "Expected ';' after field.");
+            node->fields.push_back({fType, fName.value});
+        } else {
+            throw std::runtime_error("Unsupported type in struct field. Found: '" + peek().value + "'");
+        }
+    }
+
+    consume(TokenType::RBRACE, "Expected '}'.");
+    consume(TokenType::SEMICOLON, "Expected ';' after struct definition.");
     return node;
 }
 
 std::unique_ptr<ASTNode> Parser::fnDeclaration() {
+    TokenType rType = TokenType::TYPE_V;
+    bool isReturnArray = false;
+
+    if (matchPrimitiveType()) {
+        rType = previous().type;
+        if (match({TokenType::LBRACKET})) {
+            consume(TokenType::RBRACKET, "Expected ']'.");
+            isReturnArray = true;
+        }
+    }
+
     Token name = consume(TokenType::IDENTIFIER, "Expected function name.");
     consume(TokenType::LPAREN, "Expected '('.");
 
     auto node = std::make_unique<FnDeclNode>();
     node->name = name.value;
+    node->returnType = rType;
+    node->isReturnArray = isReturnArray;
 
     if (!check(TokenType::RPAREN)) {
         do {
-            TokenType pType = advance().type;
-            bool isRef = false;
-
-            if (match({TokenType::AMPERSAND})) {
-                isRef = true;
+            FnParam param;
+            if (matchPrimitiveType()) {
+                param.type = previous().type;
+                param.isCustom = false;
+            } else {
+                param.customTypeName = consume(TokenType::IDENTIFIER, "Expected type name.").value;
+                param.isCustom = true;
             }
 
-            Token pName = consume(TokenType::IDENTIFIER, "Expected parameter name.");
-            node->params.push_back({pType, pName.value, isRef});
+            if (match({TokenType::LBRACKET})) {
+                consume(TokenType::RBRACKET, "Expected ']'.");
+                param.isArray = true;
+            }
+
+            param.isReference = match({TokenType::AMPERSAND});
+            param.name = consume(TokenType::IDENTIFIER, "Expected parameter name.").value;
+
+            node->params.push_back(std::move(param));
         } while (match({TokenType::COMMA}));
     }
+
     consume(TokenType::RPAREN, "Expected ')'.");
     consume(TokenType::LBRACE, "Expected '{'.");
-
-    while (!check(TokenType::RBRACE) && !isAtEnd()) {
-        node->body.push_back(declaration());
-    }
+    while (!check(TokenType::RBRACE) && !isAtEnd()) node->body.push_back(declaration());
     consume(TokenType::RBRACE, "Expected '}'.");
+
     return node;
 }
 
 std::unique_ptr<ASTNode> Parser::outputDeclaration() {
     auto node = std::make_unique<OutputNode>();
-
     do {
         OutputPart part;
-        if (match({TokenType::STRING_LITERAL, TokenType::IDENTIFIER, TokenType::NUMBER})) {
-            part.value = previous().value;
-            part.isVariable = (previous().type != TokenType::STRING_LITERAL);
+        if (check(TokenType::STRING_LITERAL)) {
+            part.value = advance().value;
+            part.isVariable = false;
         } else {
-            throw std::runtime_error("Expected string, variable, or number in 'out' list.");
+            part.value = collectExpression(TokenType::COMMA);
+            part.isVariable = true;
+            if (part.value.empty()) throw std::runtime_error("Empty expression in 'out' statement.");
         }
         node->parts.push_back(part);
-
     } while (match({TokenType::COMMA}));
 
     consume(TokenType::SEMICOLON, "Expected ';' after out statement.");
@@ -196,107 +267,95 @@ std::unique_ptr<ASTNode> Parser::outputDeclaration() {
 
 std::unique_ptr<ASTNode> Parser::inputDeclaration() {
     auto node = std::make_unique<InputNode>();
-    Token var = consume(TokenType::IDENTIFIER, "Expected variable name after 'in'.");
+    Token var = consume(TokenType::IDENTIFIER, "Expected variable name.");
     node->identifier = var.value;
-    consume(TokenType::SEMICOLON, "Expected ';' after in statement.");
+    consume(TokenType::SEMICOLON, "Expected ';'.");
     return node;
 }
 
 std::unique_ptr<ASTNode> Parser::chkDeclaration() {
-    consume(TokenType::LPAREN, "Expected '(' after chk.");
-
+    consume(TokenType::LPAREN, "Expected '('.");
     std::string condition = collectExpression(TokenType::RPAREN);
-    consume(TokenType::RPAREN, "Expected ')' after condition.");
-
-    consume(TokenType::LBRACE, "Expected '{' to start chk block.");
-
+    consume(TokenType::RPAREN, "Expected ')'.");
+    consume(TokenType::LBRACE, "Expected '{'.");
     auto node = std::make_unique<ChkNode>();
     node->condition = condition;
-
     while (peek().type != TokenType::RBRACE && !isAtEnd()) {
-        if (auto stmt = declaration()) {
-            node->thenBranch.push_back(std::move(stmt));
-        }
+        if (auto stmt = declaration()) node->thenBranch.push_back(std::move(stmt));
     }
-    consume(TokenType::RBRACE, "Expected '}' after chk block.");
-
+    consume(TokenType::RBRACE, "Expected '}'.");
     if (match({TokenType::EL})) {
-        consume(TokenType::LBRACE, "Expected '{' after el.");
+        consume(TokenType::LBRACE, "Expected '{'.");
         while (!check(TokenType::RBRACE) && !isAtEnd()) {
-            if (auto stmt = declaration()) {
-                node->elseBranch.push_back(std::move(stmt));
-            }
+            if (auto stmt = declaration()) node->elseBranch.push_back(std::move(stmt));
         }
-        consume(TokenType::RBRACE, "Expected '}' after el block.");
+        consume(TokenType::RBRACE, "Expected '}'.");
     }
-
     return node;
 }
 
 std::unique_ptr<ASTNode> Parser::lpDeclaration() {
-    consume(TokenType::LPAREN, "Expected '(' after lp.");
+    consume(TokenType::LPAREN, "Expected '('.");
     std::string condition = collectExpression(TokenType::RPAREN);
-    consume(TokenType::RPAREN, "Expected ')' after lp condition.");
-    consume(TokenType::LBRACE, "Expected '{' to start lp block.");
-
+    consume(TokenType::RPAREN, "Expected ')'.");
+    consume(TokenType::LBRACE, "Expected '{'.");
     auto node = std::make_unique<LpNode>();
     node->condition = condition;
     while (!check(TokenType::RBRACE) && !isAtEnd()) {
         if (auto stmt = declaration()) node->body.push_back(std::move(stmt));
     }
-    consume(TokenType::RBRACE, "Expected '}' after lp block.");
+    consume(TokenType::RBRACE, "Expected '}'.");
     return node;
 }
 
 std::unique_ptr<ASTNode> Parser::flpDeclaration() {
-    consume(TokenType::LPAREN, "Expected '(' after flp.");
-
-    std::string initStr;
-    if (auto initNode = declaration()) {
-        initStr = initNode->toCPP();
-
-        if (!initStr.empty() && initStr.back() == '\n') initStr.pop_back();
-        if (!initStr.empty() && initStr.back() == ';') initStr.pop_back();
-    }
-
+    consume(TokenType::LPAREN, "Expected '('.");
+    std::string init = collectExpression(TokenType::SEMICOLON);
+    consume(TokenType::SEMICOLON, "Expected ';' after for-loop initializer.");
     std::string condition = collectExpression(TokenType::SEMICOLON);
-    consume(TokenType::SEMICOLON, "Expected ';' after flp condition.");
-
+    consume(TokenType::SEMICOLON, "Expected ';' after for-loop condition.");
     std::string increment = collectExpression(TokenType::RPAREN);
-    consume(TokenType::RPAREN, "Expected ')' after flp header.");
-
-    consume(TokenType::LBRACE, "Expected '{' to start flp block.");
+    consume(TokenType::RPAREN, "Expected ')' after for-loop header.");
+    consume(TokenType::LBRACE, "Expected '{' to start for-loop body.");
 
     auto node = std::make_unique<FlpNode>();
-    node->init = initStr;
+    node->init = init;
     node->condition = condition;
     node->increment = increment;
 
     while (!check(TokenType::RBRACE) && !isAtEnd()) {
         if (auto stmt = declaration()) node->body.push_back(std::move(stmt));
     }
-    consume(TokenType::RBRACE, "Expected '}' after flp block.");
 
+    consume(TokenType::RBRACE, "Expected '}' after for-loop body.");
     return node;
 }
 
 std::string Parser::collectExpression(TokenType terminator) {
     std::string expr;
-    int parenDepth = 0;
+    int pDepth = 0, brDepth = 0, bkDepth = 0;
 
     while (!isAtEnd()) {
-        if (check(terminator) && parenDepth == 0) break;
+        bool isTerm = (check(terminator));
+        bool isSemi = (check(TokenType::SEMICOLON) && terminator != TokenType::SEMICOLON);
+
+        if ((isTerm || isSemi) && pDepth == 0 && brDepth == 0 && bkDepth == 0) break;
 
         Token t = advance();
-
-        if (t.type == TokenType::LPAREN) parenDepth++;
-        if (t.type == TokenType::RPAREN) parenDepth--;
+        if (t.type == TokenType::LPAREN) pDepth++;
+        else if (t.type == TokenType::RPAREN) pDepth--;
+        else if (t.type == TokenType::LBRACE) brDepth++;
+        else if (t.type == TokenType::RBRACE) brDepth--;
+        else if (t.type == TokenType::LBRACKET) bkDepth++;
+        else if (t.type == TokenType::RBRACKET) bkDepth--;
 
         if (t.type == TokenType::EQ)         expr += " == ";
         else if (t.type == TokenType::NEQ)    expr += " != ";
         else if (t.type == TokenType::AND)    expr += " && ";
         else if (t.type == TokenType::OR)     expr += " || ";
         else if (t.type == TokenType::MODULO) expr += " % ";
+        else if (t.type == TokenType::DOT)    expr += ".";
+        else if (t.type == TokenType::NIL)    expr += "nullptr";
         else if (t.type == TokenType::STRING_LITERAL) expr += "\"" + t.value + "\"";
         else expr += t.value;
 
@@ -307,8 +366,14 @@ std::string Parser::collectExpression(TokenType terminator) {
 
 std::string Parser::collectArgument() {
     std::string arg;
-    while (!check(TokenType::COMMA) && !check(TokenType::RPAREN) && !isAtEnd()) {
+    int pDepth = 0, bkDepth = 0;
+    while (!isAtEnd()) {
+        if ((check(TokenType::COMMA) || check(TokenType::RPAREN)) && pDepth == 0 && bkDepth == 0) break;
         Token t = advance();
+        if (t.type == TokenType::LPAREN) pDepth++;
+        else if (t.type == TokenType::RPAREN) pDepth--;
+        else if (t.type == TokenType::LBRACKET) bkDepth++;
+        else if (t.type == TokenType::RBRACKET) bkDepth--;
         if (t.type == TokenType::STRING_LITERAL) arg += "\"" + t.value + "\"";
         else arg += t.value;
         arg += " ";
@@ -316,28 +381,33 @@ std::string Parser::collectArgument() {
     return arg;
 }
 
+bool Parser::matchPrimitiveType() {
+    return match({
+        TokenType::TYPE_I8, TokenType::TYPE_U8, TokenType::TYPE_I16,
+        TokenType::TYPE_I, TokenType::TYPE_I32, TokenType::TYPE_U,
+        TokenType::TYPE_U32, TokenType::TYPE_I64, TokenType::TYPE_LL,
+        TokenType::TYPE_F, TokenType::TYPE_D, TokenType::TYPE_LD,
+        TokenType::TYPE_S, TokenType::TYPE_B, TokenType::TYPE_V
+    });
+}
+
+bool Parser::checkNext(TokenType type) const {
+    if (current + 1 >= tokens.size()) return false;
+    return tokens[current + 1].type == type;
+}
+
 bool Parser::isAtEnd() const { return peek().type == TokenType::EOF_TOKEN; }
 Token Parser::peek() const { return tokens[current]; }
 Token Parser::previous() const { return tokens[current - 1]; }
-
-bool Parser::check(TokenType type) const {
-    if (isAtEnd()) return false;
-    return peek().type == type;
-}
-
+bool Parser::check(TokenType type) const { return isAtEnd() ? false : peek().type == type; }
 bool Parser::match(std::initializer_list<TokenType> types) {
-    for (TokenType type : types) {
-        if (check(type)) {
-            advance();
-            return true;
-        }
-    }
+    for (TokenType type : types) { if (check(type)) { advance(); return true; } }
     return false;
 }
 
 Token Parser::consume(TokenType type, const std::string& message) {
     if (check(type)) return advance();
-    throw std::runtime_error(message);
+    throw std::runtime_error(message + " Found: '" + peek().value + "'");
 }
 
 void Parser::synchronize() {
@@ -347,7 +417,7 @@ void Parser::synchronize() {
         switch (peek().type) {
             case TokenType::TYPE_I: case TokenType::TYPE_F: case TokenType::TYPE_STR:
             case TokenType::CHK: case TokenType::LP: case TokenType::FLP:
-                return;
+            case TokenType::RET: case TokenType::FN: return;
             default: break;
         }
         advance();
