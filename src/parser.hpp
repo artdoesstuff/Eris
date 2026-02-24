@@ -4,8 +4,10 @@
 #include <memory>
 #include <vector>
 #include <string>
+#include <fstream>
 #include <stdexcept>
 #include <iostream>
+#include <set>
 
 struct ASTNode {
     virtual ~ASTNode() = default;
@@ -13,9 +15,12 @@ struct ASTNode {
 };
 
 struct VarDeclNode : public ASTNode {
-    TokenType varType;
+    TokenType primitiveType;
+    std::string customTypeName;
+    bool isCustomType = false;
     std::string identifier;
     std::string expression;
+    bool isArray = false;
 
     std::string toCPP() const override;
 };
@@ -23,72 +28,93 @@ struct VarDeclNode : public ASTNode {
 struct AssignNode : public ASTNode {
     std::string identifier;
     std::string expression;
-
     std::string toCPP() const override {
+        if (expression.empty()) return identifier + ";\n";
         return identifier + " = " + expression + ";\n";
     }
 };
 
-struct StructDeclNode : public ASTNode {
-    std::string identifier;
-    std::string toCPP() const override;
+struct ReturnNode : public ASTNode {
+    std::string expression;
+    std::string toCPP() const override { return "return " + expression + ";\n"; }
 };
 
 struct FnParam {
     TokenType type;
+    std::string customTypeName;
     std::string name;
+    bool isCustom = false;
     bool isReference = false;
+    bool isArray = false;
 };
 
 struct FnDeclNode : public ASTNode {
     std::string name;
+    TokenType returnType;
     std::vector<FnParam> params;
     std::vector<std::unique_ptr<ASTNode>> body;
+    bool isReturnArray = false;
+
+    static std::string typeToString(TokenType t, bool arr = false, bool isCustom = false, std::string customName = "") {
+        if (isCustom) {
+            return arr ? "std::vector<" + customName + ">" : customName;
+        }
+
+        std::string cppType;
+        switch (t) {
+            case TokenType::TYPE_I8:    cppType = "int8_t"; break;
+            case TokenType::TYPE_U8:    cppType = "uint8_t"; break;
+            case TokenType::TYPE_I16:   cppType = "int16_t"; break;
+            case TokenType::TYPE_I:
+            case TokenType::TYPE_I32:   cppType = "int32_t"; break;
+            case TokenType::TYPE_U:
+            case TokenType::TYPE_U32:   cppType = "uint32_t"; break;
+            case TokenType::TYPE_I64:   cppType = "int64_t"; break;
+            case TokenType::TYPE_LL:    cppType = "long long"; break;
+            case TokenType::TYPE_F:     cppType = "float"; break;
+            case TokenType::TYPE_D:     cppType = "double"; break;
+            case TokenType::TYPE_LD:    cppType = "long double"; break;
+            case TokenType::TYPE_S:     cppType = "std::string"; break;
+            case TokenType::TYPE_B:     cppType = "bool"; break;
+            case TokenType::TYPE_V:     cppType = "void"; break;
+            default: cppType = "auto"; break;
+        }
+        return arr ? "std::vector<" + cppType + ">" : cppType;
+    }
 
     std::string toCPP() const override {
-        std::string cpp = "void " + name + "(";
-
+        std::string cpp = typeToString(returnType, isReturnArray) + " " + name + "(";
         for (size_t i = 0; i < params.size(); ++i) {
-            std::string typeStr;
-            if (params[i].type == TokenType::TYPE_S) typeStr = "std::string";
-            else if (params[i].type == TokenType::TYPE_I) typeStr = "int32_t";
-            else if (params[i].type == TokenType::TYPE_F) typeStr = "float";
-            else typeStr = "auto";
-
-            if (params[i].isReference) {
-                typeStr += "&";
-            }
-
-            cpp += typeStr + " " + params[i].name;
-
-            if (i < params.size() - 1) cpp += ", ";
+            std::string typeStr = typeToString(params[i].type, params[i].isArray, params[i].isCustom, params[i].customTypeName);
+            if (params[i].isReference) typeStr += "&";
+            cpp += typeStr + " " + params[i].name + (i < params.size() - 1 ? ", " : "");
         }
-
         cpp += ") {\n";
-        for (auto& node : body) {
-            cpp += "    " + node->toCPP();
-        }
+        for (auto& node : body) cpp += "    " + (node ? node->toCPP() : "");
         return cpp + "}\n";
     }
 };
 
-struct FnCallNode : public ASTNode {
+struct StructField {
+    TokenType type;
     std::string name;
-    std::vector<std::string> args;
+};
+
+struct StructDeclNode : public ASTNode {
+    std::string identifier;
+    std::vector<StructField> fields;
     std::string toCPP() const override {
-        std::string cpp = name + "(";
-        for (size_t i = 0; i < args.size(); ++i) {
-            cpp += args[i] + (i < args.size() - 1 ? ", " : "");
+        std::string cpp = "struct " + identifier + " {\n";
+        for (const auto& field : fields) {
+            cpp += "    " + FnDeclNode::typeToString(field.type) + " " + field.name + ";\n";
         }
-        return cpp + ");\n";
+        return cpp + "};\n";
     }
 };
 
 struct InputNode : public ASTNode {
     std::string identifier;
-    std::string toCPP() const override {
-        return "std::cin >> " + identifier + ";\n";
-    }
+    std::string toCPP() const override { return "std::cin >> " + identifier + ";\n"; }
 };
 
 struct OutputPart {
@@ -101,8 +127,7 @@ struct OutputNode : public ASTNode {
     std::string toCPP() const override {
         std::string cpp = "std::cout";
         for (const auto& part : parts) {
-            std::string outputValue = part.isVariable ? part.value : "\"" + part.value + "\"";
-            cpp += " << " + outputValue;
+            cpp += " << " + (part.isVariable ? part.value : "\"" + part.value + "\"");
         }
         return cpp + " << std::endl;\n";
     }
@@ -112,7 +137,6 @@ struct ChkNode : public ASTNode {
     std::string condition;
     std::vector<std::unique_ptr<ASTNode>> thenBranch;
     std::vector<std::unique_ptr<ASTNode>> elseBranch;
-
     std::string toCPP() const override {
         std::string cpp = "if (" + condition + ") {\n";
         for (auto& node : thenBranch) cpp += "        " + node->toCPP();
@@ -129,7 +153,6 @@ struct ChkNode : public ASTNode {
 struct LpNode : public ASTNode {
     std::string condition;
     std::vector<std::unique_ptr<ASTNode>> body;
-
     std::string toCPP() const override {
         std::string cpp = "while (" + condition + ") {\n";
         for (auto& node : body) cpp += "        " + node->toCPP();
@@ -142,12 +165,9 @@ struct FlpNode : public ASTNode {
     std::string condition;
     std::string increment;
     std::vector<std::unique_ptr<ASTNode>> body;
-
     std::string toCPP() const override {
         std::string cpp = "for (" + init + "; " + condition + "; " + increment + ") {\n";
-        for (auto& node : body) {
-            cpp += "        " + node->toCPP();
-        }
+        for (auto& node : body) cpp += "        " + node->toCPP();
         return cpp + "    }\n";
     }
 };
@@ -157,51 +177,55 @@ struct ProgramNode : public ASTNode {
     std::vector<std::unique_ptr<ASTNode>> mainBlock;
 
     std::string toCPP() const override {
-        std::string output = "#include <iostream>\n#include <string>\n#include <cstdint>\n\n";
+        std::string output = "#include <iostream>\n#include <string>\n#include <cstdint>\n#include <vector>\n\n";
 
-        output += "// Prototypes\n";
+        output += "// Struct Definitions\n";
+        for (const auto& g : globals) {
+            if (dynamic_cast<StructDeclNode*>(g.get())) {
+                output += g->toCPP() + "\n";
+            }
+        }
+
+        output += "// Function Prototypes\n";
         for (const auto& g : globals) {
             if (auto* fn = dynamic_cast<FnDeclNode*>(g.get())) {
-                output += "void " + fn->name + "(";
+                output += FnDeclNode::typeToString(fn->returnType, fn->isReturnArray) + " " + fn->name + "(";
                 for (size_t i = 0; i < fn->params.size(); ++i) {
-                    std::string typeStr = (fn->params[i].type == TokenType::TYPE_S) ? "std::string" : "int32_t";
-                    output += typeStr;
-
-                    if (fn->params[i].isReference) output += "&";
-
-                    output += " " + fn->params[i].name + (i < fn->params.size() - 1 ? ", " : "");
+                    output += FnDeclNode::typeToString(fn->params[i].type, fn->params[i].isArray, fn->params[i].isCustom, fn->params[i].customTypeName)
+                           + (fn->params[i].isReference ? "&" : "") + " " + fn->params[i].name + (i < fn->params.size() - 1 ? ", " : "");
                 }
                 output += ");\n";
             }
         }
         output += "\n";
 
+        output += "// Function Definitions\n";
         for (const auto& g : globals) {
-            output += g->toCPP() + "\n";
+            if (!dynamic_cast<StructDeclNode*>(g.get())) {
+                output += g->toCPP() + "\n";
+            }
         }
 
         output += "int main() {\n";
-        for (const auto& stmt : mainBlock) {
-            output += "    " + stmt->toCPP();
-        }
-        output += "    return 0;\n}\n";
-        return output;
+        for (const auto& stmt : mainBlock) output += "    " + stmt->toCPP();
+        return output + "    return 0;\n}\n";
     }
 };
 
 class Parser {
 public:
-    explicit Parser(std::vector<Token> tokens);
+    explicit Parser(std::vector<Token> tokens, std::set<std::string>* included = nullptr);
     std::unique_ptr<ProgramNode> parse();
-
 private:
     std::vector<Token> tokens;
     size_t current = 0;
     bool hadError = false;
 
+    std::set<std::string> localIncluded;
+    std::set<std::string>* includedFiles;
+
     std::unique_ptr<ASTNode> declaration();
     std::unique_ptr<ASTNode> varDeclaration(TokenType type);
-    std::unique_ptr<ASTNode> assignmentDeclaration();
     std::unique_ptr<ASTNode> structDeclaration();
     std::unique_ptr<ASTNode> fnDeclaration();
     std::unique_ptr<ASTNode> chkDeclaration();
@@ -209,7 +233,6 @@ private:
     std::unique_ptr<ASTNode> flpDeclaration();
     std::unique_ptr<ASTNode> outputDeclaration();
     std::unique_ptr<ASTNode> inputDeclaration();
-
     std::string collectExpression(TokenType terminator);
     std::string collectArgument();
 
@@ -217,12 +240,10 @@ private:
     Token peek() const;
     Token previous() const;
     bool check(TokenType type) const;
+    bool checkNext(TokenType type) const;
     bool match(std::initializer_list<TokenType> types);
+    bool matchPrimitiveType();
     Token consume(TokenType type, const std::string& message);
     void synchronize();
-
-    Token advance() {
-        if (!isAtEnd()) current++;
-        return previous();
-    }
+    Token advance() { if (!isAtEnd()) current++; return previous(); }
 };

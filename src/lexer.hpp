@@ -22,40 +22,47 @@ enum class TokenType {
     TYPE_S,         // s -> string
     TYPE_STR,       // str -> struct
     TYPE_B,         // b -> bool
-    TYPE_V,         // v -> vector
+    TYPE_V,         // v -> void
 
     TRUE,           // true -> true
     FALSE,          // false -> false
+
     EQ,             // eq or == -> ==
     NEQ,            // neq or != -> !=
     LESS,           // <
     GREATER,        // >
     LESS_EQ,        // <=
     GREATER_EQ,     // >=
-
     AND,            // and or && -> &&
     OR,             // or or || -> ||
 
     LP,             // lp -> while
-    FLP,            // flp -> while
-    ASSIGN,         // =
-    SEMICOLON,      // ;
-    LBRACE,         // {
-    RBRACE,         // }
-    COMMA,          // ,
+    FLP,            // flp -> for
 
     PLUS,           // +
     MINUS,          // -
     STAR,           // *
     SLASH,          // /
     MODULO,         // %
+    ASSIGN,         // =
+
+    SEMICOLON,      // ;
+    LBRACE,         // {
+    RBRACE,         // }
+    COMMA,          // ,
+    DOT,            // .
     LPAREN,         // (
     RPAREN,         // )
     AMPERSAND,      // &
+    LBRACKET,       // [
+    RBRACKET,       // ]
 
     FN,             // fn -> void
+    RET,            // ret -> return
     CHK,            // chk -> if
     EL,             // el -> else
+    ADD,            // add -> #include
+    NIL,            // nil -> nullptr
 
     // Literals & Identifiers
     IDENTIFIER,
