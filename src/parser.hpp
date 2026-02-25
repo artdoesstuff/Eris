@@ -9,17 +9,75 @@
 #include <iostream>
 #include <set>
 
+// Base Node
 struct ASTNode {
     virtual ~ASTNode() = default;
     virtual std::string toCPP() const = 0;
 };
 
+// --- EXPRESSION NODES ---
+struct ExprNode : public ASTNode {
+    virtual ~ExprNode() = default;
+};
+
+struct LiteralExprNode : public ExprNode {
+    std::string value;
+    std::string toCPP() const override { return value; }
+};
+
+struct VarExprNode : public ExprNode {
+    std::string name;
+    std::string toCPP() const override { return name; }
+};
+
+struct GroupingExprNode : public ExprNode {
+    std::unique_ptr<ExprNode> expression;
+    std::string toCPP() const override { return "(" + expression->toCPP() + ")"; }
+};
+
+struct CallExprNode : public ExprNode {
+    std::string callee;
+    std::vector<std::unique_ptr<ExprNode>> arguments;
+    std::string toCPP() const override {
+        std::string cpp = callee + "(";
+        for (size_t i = 0; i < arguments.size(); ++i) {
+            cpp += arguments[i]->toCPP();
+            if (i < arguments.size() - 1) cpp += ", ";
+        }
+        return cpp + ")";
+    }
+};
+
+struct BinaryExprNode : public ExprNode {
+    std::unique_ptr<ExprNode> left;
+    std::string opValue;
+    TokenType opType;
+    std::unique_ptr<ExprNode> right;
+
+    std::string toCPP() const override {
+        if (opType == TokenType::MODULO || opValue == "%") {
+            return "fmod(" + left->toCPP() + ", " + right->toCPP() + ")";
+        }
+
+        std::string opStr = opValue;
+        if (opType == TokenType::EQ) opStr = "==";
+        else if (opType == TokenType::NEQ) opStr = "!=";
+        else if (opType == TokenType::AND) opStr = "&&";
+        else if (opType == TokenType::OR) opStr = "||";
+
+        // Removed outer parentheses here to avoid the double-paren warning in 'if' and 'while'
+        return left->toCPP() + " " + opStr + " " + right->toCPP();
+    }
+};
+
+// --- STATEMENT NODES ---
 struct VarDeclNode : public ASTNode {
     TokenType primitiveType;
     std::string customTypeName;
     bool isCustomType = false;
     std::string identifier;
-    std::string expression;
+    std::unique_ptr<ExprNode> expression;
+    std::unique_ptr<ExprNode> arraySize;
     bool isArray = false;
 
     std::string toCPP() const override;
@@ -27,16 +85,18 @@ struct VarDeclNode : public ASTNode {
 
 struct AssignNode : public ASTNode {
     std::string identifier;
-    std::string expression;
+    std::unique_ptr<ExprNode> expression;
     std::string toCPP() const override {
-        if (expression.empty()) return identifier + ";\n";
-        return identifier + " = " + expression + ";\n";
+        if (!expression) return identifier + ";\n";
+        return identifier + " = " + expression->toCPP() + ";\n";
     }
 };
 
 struct ReturnNode : public ASTNode {
-    std::string expression;
-    std::string toCPP() const override { return "return " + expression + ";\n"; }
+    std::unique_ptr<ExprNode> expression;
+    std::string toCPP() const override {
+        return "return " + (expression ? expression->toCPP() : "") + ";\n";
+    }
 };
 
 struct FnParam {
@@ -56,10 +116,7 @@ struct FnDeclNode : public ASTNode {
     bool isReturnArray = false;
 
     static std::string typeToString(TokenType t, bool arr = false, bool isCustom = false, std::string customName = "") {
-        if (isCustom) {
-            return arr ? "std::vector<" + customName + ">" : customName;
-        }
-
+        if (isCustom) return arr ? "std::vector<" + customName + ">" : customName;
         std::string cppType;
         switch (t) {
             case TokenType::TYPE_I8:    cppType = "int8_t"; break;
@@ -118,8 +175,9 @@ struct InputNode : public ASTNode {
 };
 
 struct OutputPart {
-    std::string value;
-    bool isVariable;
+    std::unique_ptr<ExprNode> expr;
+    bool isStringLiteral;
+    std::string rawString;
 };
 
 struct OutputNode : public ASTNode {
@@ -127,34 +185,41 @@ struct OutputNode : public ASTNode {
     std::string toCPP() const override {
         std::string cpp = "std::cout";
         for (const auto& part : parts) {
-            cpp += " << " + (part.isVariable ? part.value : "\"" + part.value + "\"");
+            if (part.isStringLiteral) cpp += " << \"" + part.rawString + "\"";
+            else cpp += " << " + part.expr->toCPP();
         }
         return cpp + " << std::endl;\n";
     }
 };
 
-struct ChkNode : public ASTNode {
-    std::string condition;
-    std::vector<std::unique_ptr<ASTNode>> thenBranch;
-    std::vector<std::unique_ptr<ASTNode>> elseBranch;
+struct BlockNode : public ASTNode {
+    std::vector<std::unique_ptr<ASTNode>> body;
     std::string toCPP() const override {
-        std::string cpp = "if (" + condition + ") {\n";
-        for (auto& node : thenBranch) cpp += "        " + node->toCPP();
-        cpp += "    }";
-        if (!elseBranch.empty()) {
-            cpp += " else {\n";
-            for (auto& node : elseBranch) cpp += "        " + node->toCPP();
-            cpp += "    }";
-        }
+        std::string cpp = "{\n";
+        for (const auto& stmt : body) cpp += "    " + stmt->toCPP();
+        return cpp + "}\n";
+    }
+};
+
+struct ChkNode : public ASTNode {
+    std::unique_ptr<ExprNode> condition;
+    std::vector<std::unique_ptr<ASTNode>> body;
+    std::unique_ptr<ASTNode> elseBranch;
+
+    std::string toCPP() const override {
+        std::string cpp = "if (" + condition->toCPP() + ") {\n";
+        for (const auto& stmt : body) cpp += "    " + stmt->toCPP();
+        cpp += "}";
+        if (elseBranch) cpp += " else " + elseBranch->toCPP();
         return cpp + "\n";
     }
 };
 
 struct LpNode : public ASTNode {
-    std::string condition;
+    std::unique_ptr<ExprNode> condition;
     std::vector<std::unique_ptr<ASTNode>> body;
     std::string toCPP() const override {
-        std::string cpp = "while (" + condition + ") {\n";
+        std::string cpp = "while (" + condition->toCPP() + ") {\n";
         for (auto& node : body) cpp += "        " + node->toCPP();
         return cpp + "    }\n";
     }
@@ -162,11 +227,11 @@ struct LpNode : public ASTNode {
 
 struct FlpNode : public ASTNode {
     std::string init;
-    std::string condition;
-    std::string increment;
+    std::unique_ptr<ExprNode> condition;
+    std::string increment; // Changed to string for easier manipulation in the header
     std::vector<std::unique_ptr<ASTNode>> body;
     std::string toCPP() const override {
-        std::string cpp = "for (" + init + "; " + condition + "; " + increment + ") {\n";
+        std::string cpp = "for (" + init + "; " + condition->toCPP() + "; " + increment + ") {\n";
         for (auto& node : body) cpp += "        " + node->toCPP();
         return cpp + "    }\n";
     }
@@ -177,13 +242,11 @@ struct ProgramNode : public ASTNode {
     std::vector<std::unique_ptr<ASTNode>> mainBlock;
 
     std::string toCPP() const override {
-        std::string output = "#include <iostream>\n#include <string>\n#include <cstdint>\n#include <vector>\n\n";
+        std::string output = "#include <iostream>\n#include <string>\n#include <cstdint>\n#include <vector>\n#include <cmath>\n\n";
 
         output += "// Struct Definitions\n";
         for (const auto& g : globals) {
-            if (dynamic_cast<StructDeclNode*>(g.get())) {
-                output += g->toCPP() + "\n";
-            }
+            if (dynamic_cast<StructDeclNode*>(g.get())) output += g->toCPP() + "\n";
         }
 
         output += "// Function Prototypes\n";
@@ -197,13 +260,9 @@ struct ProgramNode : public ASTNode {
                 output += ");\n";
             }
         }
-        output += "\n";
-
-        output += "// Function Definitions\n";
+        output += "\n// Function Definitions\n";
         for (const auto& g : globals) {
-            if (!dynamic_cast<StructDeclNode*>(g.get())) {
-                output += g->toCPP() + "\n";
-            }
+            if (!dynamic_cast<StructDeclNode*>(g.get())) output += g->toCPP() + "\n";
         }
 
         output += "int main() {\n";
@@ -233,15 +292,24 @@ private:
     std::unique_ptr<ASTNode> flpDeclaration();
     std::unique_ptr<ASTNode> outputDeclaration();
     std::unique_ptr<ASTNode> inputDeclaration();
-    std::string collectExpression(TokenType terminator);
-    std::string collectArgument();
+
+    std::unique_ptr<ExprNode> parseExpression();
+    std::unique_ptr<ExprNode> parseLogicalOr();
+    std::unique_ptr<ExprNode> parseLogicalAnd();
+    std::unique_ptr<ExprNode> parseEquality();
+    std::unique_ptr<ExprNode> parseComparison();
+    std::unique_ptr<ExprNode> parseTerm();
+    std::unique_ptr<ExprNode> parseFactor();
+    std::unique_ptr<ExprNode> parsePrimary();
 
     bool isAtEnd() const;
     Token peek() const;
     Token previous() const;
     bool check(TokenType type) const;
     bool checkNext(TokenType type) const;
+    bool checkValue(const std::string& val) const;
     bool match(std::initializer_list<TokenType> types);
+    bool matchValue(std::initializer_list<std::string> values);
     bool matchPrimitiveType();
     Token consume(TokenType type, const std::string& message);
     void synchronize();

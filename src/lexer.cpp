@@ -112,12 +112,12 @@ void Lexer::scanToken() {
             else { addToken(TokenType::ASSIGN, "="); }
             break;
         case '<':
-            if (peek() == '=') { advance(); addToken(TokenType::LESS_EQ, "<="); }
-            else { addToken(TokenType::LESS, "<"); }
+            if (peek() == '=') { advance(); addToken(TokenType::LTE, "<="); }
+            else { addToken(TokenType::LT, "<"); }
             break;
         case '>':
-            if (peek() == '=') { advance(); addToken(TokenType::GREATER_EQ, ">="); }
-            else { addToken(TokenType::GREATER, ">"); }
+            if (peek() == '=') { advance(); addToken(TokenType::GTE, ">="); }
+            else { addToken(TokenType::GT, ">"); }
             break;
         case '!':
             if (peek() == '=') { advance(); addToken(TokenType::NEQ, "!="); }
