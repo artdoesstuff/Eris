@@ -1,5 +1,6 @@
 #include "parser.hpp"
 
+// VarDeclNode implementation
 std::string VarDeclNode::toCPP() const {
     std::string cppType;
     if (isCustomType) {
@@ -25,8 +26,13 @@ std::string VarDeclNode::toCPP() const {
         }
     }
 
-    if (isArray) cppType = "std::vector<" + cppType + ">";
-    std::string outExpr = expression.empty() ? "" : " = " + expression;
+    if (isArray) {
+        std::string size = arraySize ? arraySize->toCPP() : "";
+        std::string init = size.empty() ? "" : "(" + size + ")";
+        return "std::vector<" + cppType + "> " + identifier + init + ";\n";
+    }
+
+    std::string outExpr = expression ? " = " + expression->toCPP() : "";
     return cppType + " " + identifier + outExpr + ";\n";
 }
 
@@ -40,27 +46,20 @@ std::unique_ptr<ProgramNode> Parser::parse() {
         if (match({TokenType::ADD})) {
             Token fileNameToken = consume(TokenType::STRING_LITERAL, "Expected file path string after 'add'.");
             std::string filePath = fileNameToken.value;
-
             if (check(TokenType::SEMICOLON)) advance();
-
             if (includedFiles->count(filePath)) continue;
             includedFiles->insert(filePath);
 
             std::ifstream file(filePath);
             if (!file.is_open()) throw std::runtime_error("Could not open file: " + filePath);
-
             std::string source((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
 
             Lexer libLexer(source);
             auto libTokens = libLexer.tokenize();
-
             Parser libParser(libTokens, includedFiles);
             auto libAST = libParser.parse();
 
-            for (auto& g : libAST->globals) {
-                program->globals.push_back(std::move(g));
-            }
-
+            for (auto& g : libAST->globals) program->globals.push_back(std::move(g));
             continue;
         }
 
@@ -78,12 +77,12 @@ std::unique_ptr<ProgramNode> Parser::parse() {
 std::unique_ptr<ASTNode> Parser::declaration() {
     try {
         if (matchPrimitiveType()) return varDeclaration(previous().type);
-
         if (match({TokenType::TYPE_STR})) return structDeclaration();
         if (match({TokenType::FN})) return fnDeclaration();
+
         if (match({TokenType::RET})) {
             auto node = std::make_unique<ReturnNode>();
-            node->expression = collectExpression(TokenType::SEMICOLON);
+            node->expression = parseExpression();
             consume(TokenType::SEMICOLON, "Expected ';' after return.");
             return node;
         }
@@ -98,19 +97,29 @@ std::unique_ptr<ASTNode> Parser::declaration() {
             std::string target = previous().value;
 
             bool isCustomDecl = false;
-            if (check(TokenType::IDENTIFIER)) isCustomDecl = true;
-            if (check(TokenType::LBRACKET) && checkNext(TokenType::RBRACKET)) isCustomDecl = true;
+            if (check(TokenType::IDENTIFIER)) {
+                isCustomDecl = true;
+            } else if (check(TokenType::LBRACKET)) {
+                size_t lookahead = 1;
+                while (current + lookahead < tokens.size() && tokens[current + lookahead].type != TokenType::RBRACKET) {
+                    lookahead++;
+                }
+                if (current + lookahead + 1 < tokens.size() && tokens[current + lookahead + 1].type == TokenType::IDENTIFIER) {
+                    isCustomDecl = true;
+                }
+            }
 
             if (isCustomDecl) {
                 auto node = std::make_unique<VarDeclNode>();
                 node->isCustomType = true;
                 node->customTypeName = target;
                 if (match({TokenType::LBRACKET})) {
+                    node->arraySize = parseExpression();
                     consume(TokenType::RBRACKET, "Expected ']'.");
                     node->isArray = true;
                 }
                 node->identifier = consume(TokenType::IDENTIFIER, "Expected variable name.").value;
-                if (match({TokenType::ASSIGN})) node->expression = collectExpression(TokenType::SEMICOLON);
+                if (match({TokenType::ASSIGN})) node->expression = parseExpression();
                 consume(TokenType::SEMICOLON, "Expected ';'.");
                 return node;
             }
@@ -119,7 +128,8 @@ std::unique_ptr<ASTNode> Parser::declaration() {
                 if (match({TokenType::DOT})) {
                     target += "." + consume(TokenType::IDENTIFIER, "Expected member name.").value;
                 } else if (match({TokenType::LBRACKET})) {
-                    target += "[" + collectExpression(TokenType::RBRACKET) + "]";
+                    auto idxExpr = parseExpression();
+                    target += "[" + idxExpr->toCPP() + "]";
                     consume(TokenType::RBRACKET, "Expected ']'.");
                 }
             }
@@ -127,20 +137,24 @@ std::unique_ptr<ASTNode> Parser::declaration() {
             if (match({TokenType::LPAREN})) {
                 auto node = std::make_unique<AssignNode>();
                 std::string args = "";
-                if (!check(TokenType::RPAREN)) args = collectExpression(TokenType::RPAREN);
+                if (!check(TokenType::RPAREN)) {
+                    do {
+                        auto argExpr = parseExpression();
+                        args += argExpr->toCPP();
+                        if (check(TokenType::COMMA)) args += ", ";
+                    } while (match({TokenType::COMMA}));
+                }
                 consume(TokenType::RPAREN, "Expected ')'.");
                 consume(TokenType::SEMICOLON, "Expected ';'.");
                 node->identifier = target + "(" + args + ")";
-                node->expression = "";
                 return node;
             }
 
             consume(TokenType::ASSIGN, "Expected '=' for assignment.");
-            std::string expr = collectExpression(TokenType::SEMICOLON);
-            consume(TokenType::SEMICOLON, "Expected ';'.");
             auto node = std::make_unique<AssignNode>();
             node->identifier = target;
-            node->expression = expr;
+            node->expression = parseExpression();
+            consume(TokenType::SEMICOLON, "Expected ';'.");
             return node;
         }
 
@@ -153,43 +167,191 @@ std::unique_ptr<ASTNode> Parser::declaration() {
     }
 }
 
-std::unique_ptr<ASTNode> Parser::varDeclaration(TokenType type) {
-    bool isArray = false;
-    if (match({TokenType::LBRACKET})) {
-        consume(TokenType::RBRACKET, "Expected ']'.");
-        isArray = true;
-    }
-    Token name = consume(TokenType::IDENTIFIER, "Expected variable name.");
-    std::string expr = "";
-    if (match({TokenType::ASSIGN})) expr = collectExpression(TokenType::SEMICOLON);
-    consume(TokenType::SEMICOLON, "Expected ';' after declaration.");
+std::unique_ptr<ExprNode> Parser::parseExpression() {
+    return parseLogicalOr();
+}
 
+std::unique_ptr<ExprNode> Parser::parseLogicalOr() {
+    auto expr = parseLogicalAnd();
+    while (match({TokenType::OR}) || matchValue({"||"})) {
+        Token op = previous();
+        auto right = parseLogicalAnd();
+        auto binary = std::make_unique<BinaryExprNode>();
+        binary->left = std::move(expr);
+        binary->opType = op.type;
+        binary->opValue = op.value;
+        binary->right = std::move(right);
+        expr = std::move(binary);
+    }
+    return expr;
+}
+
+std::unique_ptr<ExprNode> Parser::parseLogicalAnd() {
+    auto expr = parseEquality();
+    while (match({TokenType::AND}) || matchValue({"&&"})) {
+        Token op = previous();
+        auto right = parseEquality();
+        auto binary = std::make_unique<BinaryExprNode>();
+        binary->left = std::move(expr);
+        binary->opType = op.type;
+        binary->opValue = op.value;
+        binary->right = std::move(right);
+        expr = std::move(binary);
+    }
+    return expr;
+}
+
+std::unique_ptr<ExprNode> Parser::parseEquality() {
+    auto expr = parseComparison();
+    while (match({TokenType::EQ, TokenType::NEQ}) || matchValue({"==", "!="})) {
+        Token op = previous();
+        auto right = parseComparison();
+        auto binary = std::make_unique<BinaryExprNode>();
+        binary->left = std::move(expr);
+        binary->opType = op.type;
+        binary->opValue = op.value;
+        binary->right = std::move(right);
+        expr = std::move(binary);
+    }
+    return expr;
+}
+
+std::unique_ptr<ExprNode> Parser::parseComparison() {
+    auto expr = parseTerm();
+    while (match({TokenType::LT, TokenType::GT, TokenType::LTE, TokenType::GTE}) || matchValue({"<", ">", "<=", ">="})) {
+        Token op = previous();
+        auto right = parseTerm();
+        auto binary = std::make_unique<BinaryExprNode>();
+        binary->left = std::move(expr);
+        binary->opType = op.type;
+        binary->opValue = op.value;
+        binary->right = std::move(right);
+        expr = std::move(binary);
+    }
+    return expr;
+}
+
+std::unique_ptr<ExprNode> Parser::parseTerm() {
+    auto expr = parseFactor();
+    while (matchValue({"+", "-"})) {
+        Token op = previous();
+        auto right = parseFactor();
+        auto binary = std::make_unique<BinaryExprNode>();
+        binary->left = std::move(expr);
+        binary->opType = op.type;
+        binary->opValue = op.value;
+        binary->right = std::move(right);
+        expr = std::move(binary);
+    }
+    return expr;
+}
+
+std::unique_ptr<ExprNode> Parser::parseFactor() {
+    auto expr = parsePrimary();
+    while (matchValue({"*", "/", "%"}) || match({TokenType::MODULO})) {
+        Token op = previous();
+        auto right = parsePrimary();
+        auto binary = std::make_unique<BinaryExprNode>();
+        binary->left = std::move(expr);
+        binary->opType = op.type;
+        binary->opValue = op.value;
+        binary->right = std::move(right);
+        expr = std::move(binary);
+    }
+    return expr;
+}
+
+std::unique_ptr<ExprNode> Parser::parsePrimary() {
+    if (match({TokenType::NUMBER, TokenType::STRING_LITERAL, TokenType::NIL})) {
+        auto node = std::make_unique<LiteralExprNode>();
+        node->value = previous().type == TokenType::STRING_LITERAL ? "\"" + previous().value + "\"" : previous().value;
+        if (previous().type == TokenType::NIL) node->value = "nullptr";
+        return node;
+    }
+
+    if (match({TokenType::IDENTIFIER})) {
+        std::string name = previous().value;
+        while (check(TokenType::DOT) || check(TokenType::LBRACKET)) {
+            if (match({TokenType::DOT})) {
+                name += "." + consume(TokenType::IDENTIFIER, "Expected property name").value;
+            } else if (match({TokenType::LBRACKET})) {
+                auto indexExpr = parseExpression();
+                consume(TokenType::RBRACKET, "Expected ']'");
+                name += "[" + indexExpr->toCPP() + "]";
+            }
+        }
+        if (match({TokenType::LPAREN})) {
+            auto node = std::make_unique<CallExprNode>();
+            node->callee = name;
+            if (!check(TokenType::RPAREN)) {
+                do { node->arguments.push_back(parseExpression()); }
+                while (match({TokenType::COMMA}));
+            }
+            consume(TokenType::RPAREN, "Expected ')' after arguments.");
+            return node;
+        }
+        auto node = std::make_unique<VarExprNode>();
+        node->name = name;
+        return node;
+    }
+
+    if (match({TokenType::LPAREN})) {
+        auto expr = parseExpression();
+        consume(TokenType::RPAREN, "Expected ')' after expression.");
+        auto group = std::make_unique<GroupingExprNode>();
+        group->expression = std::move(expr);
+        return group;
+    }
+
+    if (matchValue({"-"})) {
+        Token op = previous();
+        auto right = parsePrimary();
+        auto left = std::make_unique<LiteralExprNode>();
+        left->value = "0.0";
+        auto binary = std::make_unique<BinaryExprNode>();
+        binary->left = std::move(left);
+        binary->opType = op.type;
+        binary->opValue = "-";
+        binary->right = std::move(right);
+        return binary;
+    }
+    throw std::runtime_error("Expected expression.");
+}
+
+std::unique_ptr<ASTNode> Parser::varDeclaration(TokenType type) {
     auto node = std::make_unique<VarDeclNode>();
     node->primitiveType = type;
-    node->isArray = isArray;
+
+    if (match({TokenType::LBRACKET})) {
+        node->arraySize = parseExpression();
+        consume(TokenType::RBRACKET, "Expected ']'.");
+        node->isArray = true;
+    }
+
+    Token name = consume(TokenType::IDENTIFIER, "Expected variable name.");
     node->identifier = name.value;
-    node->expression = expr;
+
+    if (match({TokenType::ASSIGN})) {
+        node->expression = parseExpression();
+    }
+
+    consume(TokenType::SEMICOLON, "Expected ';' after declaration.");
     return node;
 }
 
 std::unique_ptr<ASTNode> Parser::structDeclaration() {
     Token name = consume(TokenType::IDENTIFIER, "Expected struct name.");
     consume(TokenType::LBRACE, "Expected '{'.");
-
     auto node = std::make_unique<StructDeclNode>();
     node->identifier = name.value;
-
     while (!check(TokenType::RBRACE) && !isAtEnd()) {
         if (matchPrimitiveType()) {
             TokenType fType = previous().type;
             Token fName = consume(TokenType::IDENTIFIER, "Expected field name.");
             consume(TokenType::SEMICOLON, "Expected ';' after field.");
             node->fields.push_back({fType, fName.value});
-        } else {
-            throw std::runtime_error("Unsupported type in struct field. Found: '" + peek().value + "'");
-        }
+        } else throw std::runtime_error("Unsupported type in struct field.");
     }
-
     consume(TokenType::RBRACE, "Expected '}'.");
     consume(TokenType::SEMICOLON, "Expected ';' after struct definition.");
     return node;
@@ -198,7 +360,6 @@ std::unique_ptr<ASTNode> Parser::structDeclaration() {
 std::unique_ptr<ASTNode> Parser::fnDeclaration() {
     TokenType rType = TokenType::TYPE_V;
     bool isReturnArray = false;
-
     if (matchPrimitiveType()) {
         rType = previous().type;
         if (match({TokenType::LBRACKET})) {
@@ -206,15 +367,12 @@ std::unique_ptr<ASTNode> Parser::fnDeclaration() {
             isReturnArray = true;
         }
     }
-
     Token name = consume(TokenType::IDENTIFIER, "Expected function name.");
     consume(TokenType::LPAREN, "Expected '('.");
-
     auto node = std::make_unique<FnDeclNode>();
     node->name = name.value;
     node->returnType = rType;
     node->isReturnArray = isReturnArray;
-
     if (!check(TokenType::RPAREN)) {
         do {
             FnParam param;
@@ -225,24 +383,20 @@ std::unique_ptr<ASTNode> Parser::fnDeclaration() {
                 param.customTypeName = consume(TokenType::IDENTIFIER, "Expected type name.").value;
                 param.isCustom = true;
             }
-
             if (match({TokenType::LBRACKET})) {
+                if (!check(TokenType::RBRACKET)) parseExpression();
                 consume(TokenType::RBRACKET, "Expected ']'.");
                 param.isArray = true;
             }
-
             param.isReference = match({TokenType::AMPERSAND});
             param.name = consume(TokenType::IDENTIFIER, "Expected parameter name.").value;
-
             node->params.push_back(std::move(param));
         } while (match({TokenType::COMMA}));
     }
-
     consume(TokenType::RPAREN, "Expected ')'.");
     consume(TokenType::LBRACE, "Expected '{'.");
     while (!check(TokenType::RBRACE) && !isAtEnd()) node->body.push_back(declaration());
     consume(TokenType::RBRACE, "Expected '}'.");
-
     return node;
 }
 
@@ -251,16 +405,14 @@ std::unique_ptr<ASTNode> Parser::outputDeclaration() {
     do {
         OutputPart part;
         if (check(TokenType::STRING_LITERAL)) {
-            part.value = advance().value;
-            part.isVariable = false;
+            part.isStringLiteral = true;
+            part.rawString = advance().value;
         } else {
-            part.value = collectExpression(TokenType::COMMA);
-            part.isVariable = true;
-            if (part.value.empty()) throw std::runtime_error("Empty expression in 'out' statement.");
+            part.isStringLiteral = false;
+            part.expr = parseExpression();
         }
-        node->parts.push_back(part);
+        node->parts.push_back(std::move(part));
     } while (match({TokenType::COMMA}));
-
     consume(TokenType::SEMICOLON, "Expected ';' after out statement.");
     return node;
 }
@@ -274,33 +426,34 @@ std::unique_ptr<ASTNode> Parser::inputDeclaration() {
 }
 
 std::unique_ptr<ASTNode> Parser::chkDeclaration() {
-    consume(TokenType::LPAREN, "Expected '('.");
-    std::string condition = collectExpression(TokenType::RPAREN);
-    consume(TokenType::RPAREN, "Expected ')'.");
-    consume(TokenType::LBRACE, "Expected '{'.");
+    consume(TokenType::LPAREN, "Expected '(' after 'chk'.");
+    auto condition = parseExpression();
+    consume(TokenType::RPAREN, "Expected ')' after condition.");
+    consume(TokenType::LBRACE, "Expected '{' to start chk body.");
     auto node = std::make_unique<ChkNode>();
-    node->condition = condition;
-    while (peek().type != TokenType::RBRACE && !isAtEnd()) {
-        if (auto stmt = declaration()) node->thenBranch.push_back(std::move(stmt));
-    }
-    consume(TokenType::RBRACE, "Expected '}'.");
+    node->condition = std::move(condition);
+    while (!check(TokenType::RBRACE) && !isAtEnd()) node->body.push_back(declaration());
+    consume(TokenType::RBRACE, "Expected '}' after chk body.");
     if (match({TokenType::EL})) {
-        consume(TokenType::LBRACE, "Expected '{'.");
-        while (!check(TokenType::RBRACE) && !isAtEnd()) {
-            if (auto stmt = declaration()) node->elseBranch.push_back(std::move(stmt));
+        if (match({TokenType::CHK})) node->elseBranch = chkDeclaration();
+        else {
+            consume(TokenType::LBRACE, "Expected '{' after 'el'.");
+            auto elseBlock = std::make_unique<BlockNode>();
+            while (!check(TokenType::RBRACE) && !isAtEnd()) elseBlock->body.push_back(declaration());
+            consume(TokenType::RBRACE, "Expected '}' after else body.");
+            node->elseBranch = std::move(elseBlock);
         }
-        consume(TokenType::RBRACE, "Expected '}'.");
     }
     return node;
 }
 
 std::unique_ptr<ASTNode> Parser::lpDeclaration() {
     consume(TokenType::LPAREN, "Expected '('.");
-    std::string condition = collectExpression(TokenType::RPAREN);
+    auto condition = parseExpression();
     consume(TokenType::RPAREN, "Expected ')'.");
     consume(TokenType::LBRACE, "Expected '{'.");
     auto node = std::make_unique<LpNode>();
-    node->condition = condition;
+    node->condition = std::move(condition);
     while (!check(TokenType::RBRACE) && !isAtEnd()) {
         if (auto stmt = declaration()) node->body.push_back(std::move(stmt));
     }
@@ -309,76 +462,44 @@ std::unique_ptr<ASTNode> Parser::lpDeclaration() {
 }
 
 std::unique_ptr<ASTNode> Parser::flpDeclaration() {
-    consume(TokenType::LPAREN, "Expected '('.");
-    std::string init = collectExpression(TokenType::SEMICOLON);
-    consume(TokenType::SEMICOLON, "Expected ';' after for-loop initializer.");
-    std::string condition = collectExpression(TokenType::SEMICOLON);
-    consume(TokenType::SEMICOLON, "Expected ';' after for-loop condition.");
-    std::string increment = collectExpression(TokenType::RPAREN);
+    consume(TokenType::LPAREN, "Expected '(' after 'flp'.");
+    std::string init;
+    if (matchPrimitiveType()) {
+        TokenType type = previous().type;
+        std::string name = consume(TokenType::IDENTIFIER, "Expected variable name.").value;
+        consume(TokenType::ASSIGN, "Expected '=' in loop initialization.");
+        auto expr = parseExpression();
+        init = FnDeclNode::typeToString(type) + " " + name + " = " + expr->toCPP();
+        consume(TokenType::SEMICOLON, "Expected ';' after loop initialization.");
+    } else {
+        std::string var = consume(TokenType::IDENTIFIER, "Expected loop variable.").value;
+        consume(TokenType::ASSIGN, "Expected '='.");
+        auto expr = parseExpression();
+        init = var + " = " + expr->toCPP();
+        consume(TokenType::SEMICOLON, "Expected ';' after loop initialization.");
+    }
+    auto condition = parseExpression();
+    consume(TokenType::SEMICOLON, "Expected ';' after loop condition.");
+
+    std::string inc;
+    if (check(TokenType::IDENTIFIER) && checkNext(TokenType::ASSIGN)) {
+        std::string var = advance().value;
+        advance(); // consume '='
+        auto expr = parseExpression();
+        inc = var + " = " + expr->toCPP();
+    } else inc = parseExpression()->toCPP();
+
     consume(TokenType::RPAREN, "Expected ')' after for-loop header.");
     consume(TokenType::LBRACE, "Expected '{' to start for-loop body.");
-
     auto node = std::make_unique<FlpNode>();
     node->init = init;
-    node->condition = condition;
-    node->increment = increment;
-
+    node->condition = std::move(condition);
+    node->increment = inc;
     while (!check(TokenType::RBRACE) && !isAtEnd()) {
         if (auto stmt = declaration()) node->body.push_back(std::move(stmt));
     }
-
     consume(TokenType::RBRACE, "Expected '}' after for-loop body.");
     return node;
-}
-
-std::string Parser::collectExpression(TokenType terminator) {
-    std::string expr;
-    int pDepth = 0, brDepth = 0, bkDepth = 0;
-
-    while (!isAtEnd()) {
-        bool isTerm = (check(terminator));
-        bool isSemi = (check(TokenType::SEMICOLON) && terminator != TokenType::SEMICOLON);
-
-        if ((isTerm || isSemi) && pDepth == 0 && brDepth == 0 && bkDepth == 0) break;
-
-        Token t = advance();
-        if (t.type == TokenType::LPAREN) pDepth++;
-        else if (t.type == TokenType::RPAREN) pDepth--;
-        else if (t.type == TokenType::LBRACE) brDepth++;
-        else if (t.type == TokenType::RBRACE) brDepth--;
-        else if (t.type == TokenType::LBRACKET) bkDepth++;
-        else if (t.type == TokenType::RBRACKET) bkDepth--;
-
-        if (t.type == TokenType::EQ)         expr += " == ";
-        else if (t.type == TokenType::NEQ)    expr += " != ";
-        else if (t.type == TokenType::AND)    expr += " && ";
-        else if (t.type == TokenType::OR)     expr += " || ";
-        else if (t.type == TokenType::MODULO) expr += " % ";
-        else if (t.type == TokenType::DOT)    expr += ".";
-        else if (t.type == TokenType::NIL)    expr += "nullptr";
-        else if (t.type == TokenType::STRING_LITERAL) expr += "\"" + t.value + "\"";
-        else expr += t.value;
-
-        expr += " ";
-    }
-    return expr;
-}
-
-std::string Parser::collectArgument() {
-    std::string arg;
-    int pDepth = 0, bkDepth = 0;
-    while (!isAtEnd()) {
-        if ((check(TokenType::COMMA) || check(TokenType::RPAREN)) && pDepth == 0 && bkDepth == 0) break;
-        Token t = advance();
-        if (t.type == TokenType::LPAREN) pDepth++;
-        else if (t.type == TokenType::RPAREN) pDepth--;
-        else if (t.type == TokenType::LBRACKET) bkDepth++;
-        else if (t.type == TokenType::RBRACKET) bkDepth--;
-        if (t.type == TokenType::STRING_LITERAL) arg += "\"" + t.value + "\"";
-        else arg += t.value;
-        arg += " ";
-    }
-    return arg;
 }
 
 bool Parser::matchPrimitiveType() {
@@ -400,16 +521,19 @@ bool Parser::isAtEnd() const { return peek().type == TokenType::EOF_TOKEN; }
 Token Parser::peek() const { return tokens[current]; }
 Token Parser::previous() const { return tokens[current - 1]; }
 bool Parser::check(TokenType type) const { return isAtEnd() ? false : peek().type == type; }
+bool Parser::checkValue(const std::string& val) const { return isAtEnd() ? false : peek().value == val; }
 bool Parser::match(std::initializer_list<TokenType> types) {
     for (TokenType type : types) { if (check(type)) { advance(); return true; } }
     return false;
 }
-
+bool Parser::matchValue(std::initializer_list<std::string> values) {
+    for (const auto& val : values) { if (checkValue(val)) { advance(); return true; } }
+    return false;
+}
 Token Parser::consume(TokenType type, const std::string& message) {
     if (check(type)) return advance();
     throw std::runtime_error(message + " Found: '" + peek().value + "'");
 }
-
 void Parser::synchronize() {
     advance();
     while (!isAtEnd()) {
