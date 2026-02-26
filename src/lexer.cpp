@@ -10,6 +10,7 @@ Lexer::Lexer(std::string source)
         {"i16", TokenType::TYPE_I16},   {"i", TokenType::TYPE_I},
         {"i32", TokenType::TYPE_I32},   {"u", TokenType::TYPE_U},
         {"u32", TokenType::TYPE_U32},   {"i64", TokenType::TYPE_I64},
+        {"u64", TokenType::TYPE_U64},   {"l", TokenType::TYPE_L},
         {"ll", TokenType::TYPE_LL},     {"f", TokenType::TYPE_F},
         {"d", TokenType::TYPE_D},       {"ld", TokenType::TYPE_LD},
         {"s", TokenType::TYPE_S},       {"str", TokenType::TYPE_STR},
