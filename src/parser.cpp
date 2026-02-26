@@ -262,10 +262,14 @@ std::unique_ptr<ExprNode> Parser::parseFactor() {
 }
 
 std::unique_ptr<ExprNode> Parser::parsePrimary() {
-    if (match({TokenType::NUMBER, TokenType::STRING_LITERAL, TokenType::NIL})) {
+    if (match({TokenType::NUMBER, TokenType::STRING_LITERAL, TokenType::NIL, TokenType::TRUE, TokenType::FALSE})) {
         auto node = std::make_unique<LiteralExprNode>();
-        node->value = previous().type == TokenType::STRING_LITERAL ? "\"" + previous().value + "\"" : previous().value;
-        if (previous().type == TokenType::NIL) node->value = "nullptr";
+        Token prev = previous();
+
+        if (prev.type == TokenType::STRING_LITERAL) node->value = "\"" + prev.value + "\"";
+        else if (prev.type == TokenType::NIL) node->value = "nullptr";
+        else node->value = prev.value;
+
         return node;
     }
 
@@ -395,7 +399,11 @@ std::unique_ptr<ASTNode> Parser::fnDeclaration() {
     }
     consume(TokenType::RPAREN, "Expected ')'.");
     consume(TokenType::LBRACE, "Expected '{'.");
-    while (!check(TokenType::RBRACE) && !isAtEnd()) node->body.push_back(declaration());
+    while (!check(TokenType::RBRACE) && !isAtEnd()) {
+        if (auto stmt = declaration()) {
+            node->body.push_back(std::move(stmt));
+        }
+    }
     consume(TokenType::RBRACE, "Expected '}'.");
     return node;
 }
@@ -419,9 +427,19 @@ std::unique_ptr<ASTNode> Parser::outputDeclaration() {
 
 std::unique_ptr<ASTNode> Parser::inputDeclaration() {
     auto node = std::make_unique<InputNode>();
-    Token var = consume(TokenType::IDENTIFIER, "Expected variable name.");
-    node->identifier = var.value;
-    consume(TokenType::SEMICOLON, "Expected ';'.");
+    std::string target = consume(TokenType::IDENTIFIER, "Expected variable name.").value;
+    while (check(TokenType::DOT) || check(TokenType::LBRACKET)) {
+        if (match({TokenType::DOT})) {
+            target += "." + consume(TokenType::IDENTIFIER, "Expected member name.").value;
+        } else if (match({TokenType::LBRACKET})) {
+            auto idxExpr = parseExpression();
+            target += "[" + idxExpr->toCPP() + "]";
+            consume(TokenType::RBRACKET, "Expected ']'.");
+        }
+    }
+
+    node->identifier = target;
+    consume(TokenType::SEMICOLON, "Expected ';' after 'in' statement.");
     return node;
 }
 
@@ -432,7 +450,11 @@ std::unique_ptr<ASTNode> Parser::chkDeclaration() {
     consume(TokenType::LBRACE, "Expected '{' to start chk body.");
     auto node = std::make_unique<ChkNode>();
     node->condition = std::move(condition);
-    while (!check(TokenType::RBRACE) && !isAtEnd()) node->body.push_back(declaration());
+    while (!check(TokenType::RBRACE) && !isAtEnd()) {
+        if (auto stmt = declaration()) {
+            node->body.push_back(std::move(stmt));
+        }
+    }
     consume(TokenType::RBRACE, "Expected '}' after chk body.");
     if (match({TokenType::EL})) {
         if (match({TokenType::CHK})) node->elseBranch = chkDeclaration();
@@ -463,38 +485,46 @@ std::unique_ptr<ASTNode> Parser::lpDeclaration() {
 
 std::unique_ptr<ASTNode> Parser::flpDeclaration() {
     consume(TokenType::LPAREN, "Expected '(' after 'flp'.");
+
     std::string init;
+    // 1. Check if we are declaring a new variable: flp (i j = 0; ...)
     if (matchPrimitiveType()) {
         TokenType type = previous().type;
-        std::string name = consume(TokenType::IDENTIFIER, "Expected variable name.").value;
+        Token name = consume(TokenType::IDENTIFIER, "Expected variable name.");
         consume(TokenType::ASSIGN, "Expected '=' in loop initialization.");
         auto expr = parseExpression();
-        init = FnDeclNode::typeToString(type) + " " + name + " = " + expr->toCPP();
-        consume(TokenType::SEMICOLON, "Expected ';' after loop initialization.");
-    } else {
-        std::string var = consume(TokenType::IDENTIFIER, "Expected loop variable.").value;
-        consume(TokenType::ASSIGN, "Expected '='.");
-        auto expr = parseExpression();
-        init = var + " = " + expr->toCPP();
+        init = FnDeclNode::typeToString(type) + " " + name.value + " = " + expr->toCPP();
         consume(TokenType::SEMICOLON, "Expected ';' after loop initialization.");
     }
+    // 2. Check if we are using an existing variable: flp (j = 0; ...)
+    else {
+        auto assign = declaration(); // This handles assignments like j = 0;
+        init = assign->toCPP();
+        // Remove trailing newline/semicolon from toCPP for the 'for' header
+        if (!init.empty() && init.back() == '\n') init.pop_back();
+        if (!init.empty() && init.back() == ';') init.pop_back();
+    }
+
     auto condition = parseExpression();
     consume(TokenType::SEMICOLON, "Expected ';' after loop condition.");
 
     std::string inc;
-    if (check(TokenType::IDENTIFIER) && checkNext(TokenType::ASSIGN)) {
-        std::string var = advance().value;
-        advance(); // consume '='
-        auto expr = parseExpression();
-        inc = var + " = " + expr->toCPP();
-    } else inc = parseExpression()->toCPP();
+    auto incrementExpr = parseExpression();
+    if (match({TokenType::ASSIGN})) {
+        auto right = parseExpression();
+        inc = incrementExpr->toCPP() + " = " + right->toCPP();
+    } else {
+        inc = incrementExpr->toCPP();
+    }
 
     consume(TokenType::RPAREN, "Expected ')' after for-loop header.");
     consume(TokenType::LBRACE, "Expected '{' to start for-loop body.");
+
     auto node = std::make_unique<FlpNode>();
     node->init = init;
     node->condition = std::move(condition);
     node->increment = inc;
+
     while (!check(TokenType::RBRACE) && !isAtEnd()) {
         if (auto stmt = declaration()) node->body.push_back(std::move(stmt));
     }
