@@ -33,12 +33,23 @@ Let's be real with ourselves — learning a new language when something is clear
 |`or`/`\|\|`|`\|\|`|
 |`flp`|`for`|
 |`lp`|`while`|
-|`fn`|`function()`|
+|`fn`|`return_type name()`|
+|`v`|`void`|
 |`ret`|`return`|
 |`chk`|`if`|
 |`el`|`else`|
 |`in`|`std::cin`|
 |`out`|`std::cout`|
+
+
+### Code Comparison
+| DeLang | C++ |
+|---|---|
+|`in x;`|`std::cin >> x;`|
+|`out "Hello, World!";`|`std::cout << "Hello, World!" << std::endl;`|
+|`lp (...) {...}`|`while (...) {...}`|
+|`fn v x() {...}`|`void x() {...}`|
+|`fn ld y() {...}`|`long double x() {...}`|
 
 
 ### DeLang Examples
