@@ -49,7 +49,7 @@ Let's be real with ourselves — learning a new language when something is clear
 |`out "Hello, World!";`|`std::cout << "Hello, World!" << std::endl;`|
 |`lp (...) {...}`|`while (...) {...}`|
 |`fn v x() {...}`|`void x() {...}`|
-|`fn ld y() {...}`|`long double x() {...}`|
+|`fn ld y() {...}`|`long double y() {...}`|
 
 
 ### DeLang Examples
