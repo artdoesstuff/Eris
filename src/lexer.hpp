@@ -15,11 +15,13 @@ enum class TokenType {
     TYPE_U,         // u -> uint32_t
     TYPE_U32,       // u32 -> uint32_t
     TYPE_I64,       // i64 -> int64_t
+    TYPE_U64,       // i64 -> uint64_t
+    TYPE_L,         // l -> long
     TYPE_LL,        // ll -> long long
     TYPE_F,         // f -> float
     TYPE_D,         // d -> double
     TYPE_LD,        // ld -> long double
-    TYPE_S,         // s -> string
+    TYPE_S,         // s -> std::string
     TYPE_STR,       // str -> struct
     TYPE_B,         // b -> bool
     TYPE_V,         // v -> void

@@ -127,6 +127,7 @@ struct FnDeclNode : public ASTNode {
             case TokenType::TYPE_U:
             case TokenType::TYPE_U32:   cppType = "uint32_t"; break;
             case TokenType::TYPE_I64:   cppType = "int64_t"; break;
+            case TokenType::TYPE_L:     cppType = "long"; break;
             case TokenType::TYPE_LL:    cppType = "long long"; break;
             case TokenType::TYPE_F:     cppType = "float"; break;
             case TokenType::TYPE_D:     cppType = "double"; break;

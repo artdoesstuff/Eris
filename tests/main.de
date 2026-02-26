@@ -1,22 +1,19 @@
 str Player {
     s name;
     i hp;
-    i gold;
     b hasKey;
 };
 
 fn v showStats(Player& p) {
-    out "--- ", p.name, " | HP: ", p.hp, " | Gold: ", p.gold, " ---";
+    out "--- ", p.name, " | HP: ", p.hp, " ---";
 }
 
-// Main Game Logic
-out "Welcome to DeLang Demo!";
-out "What is your name, traveler?";
+out "--- DeLang Demo ---";
+out "What is your name, traveller?";
 
 Player p;
 in p.name;
 p.hp = 100;
-p.gold = 0;
 p.hasKey = false;
 
 b playing = true;
@@ -24,9 +21,9 @@ b playing = true;
 lp (playing) {
     showStats(p);
     out "You are in a cold room. Doors: 1. North  2. Search Chest  3. Exit Game";
-    
+
     i choice = 0;
-    in choice;
+    in choice;z
 
     chk (choice eq 1) {
         chk (p.hasKey) {
@@ -35,17 +32,16 @@ lp (playing) {
         } el {
             out "The door is locked. Maybe there is a key nearby?";
         }
-    } 
+    }
     el {
         chk (choice eq 2) {
-            chk (p.gold > 0) {
+            chk (p.hasKey) {
                 out "The chest is empty now.";
             } el {
-                out "You found a Rusty Key and 50 gold!";
-                p.gold = 50;
+                out "You found a Rusty Key!";
                 p.hasKey = true;
             }
-        } 
+        }
         el {
             chk (choice eq 3) {
                 out "Goodbye, ", p.name, "!";
