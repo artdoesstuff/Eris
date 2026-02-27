@@ -17,6 +17,8 @@ Lexer::Lexer(std::string source)
         {"b", TokenType::TYPE_B},       {"v", TokenType::TYPE_V},
         {"true", TokenType::TRUE},      {"false", TokenType::FALSE},
         {"eq", TokenType::EQ},          {"neq", TokenType::NEQ},
+        {"lt", TokenType::LT},          {"gt", TokenType::GT},
+        {"lte", TokenType::LTE},        {"gte", TokenType::GTE},
         {"and", TokenType::AND},        {"or",  TokenType::OR},
         {"lp", TokenType::LP},          {"flp", TokenType::FLP},
         {"fn", TokenType::FN},          {"ret", TokenType::RET},

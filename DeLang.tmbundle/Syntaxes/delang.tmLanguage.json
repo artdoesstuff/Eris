@@ -1,0 +1,44 @@
+{
+  "name": "DeLang",
+  "scopeName": "source.de",
+  "fileTypes": ["de"],
+  "patterns": [
+    {
+      "name": "comment.line.double-slash.de",
+      "match": "//.*$"
+    },
+    {
+      "name": "string.quoted.double.de",
+      "begin": "\"",
+      "end": "\""
+    },
+    {
+      "name": "keyword.control.de",
+      "match": "\\b(chk|el|lp|flp|ret|add)\\b"
+    },
+    {
+      "name": "storage.type.de",
+      "match": "\\b(i8|u8|i16|i|i32|u|u32|i64|ll|f|d|ld|s|b|v|str)\\b"
+    },
+    {
+      "name": "entity.name.function.de",
+      "match": "\\b(fn)\\b"
+    },
+    {
+      "name": "keyword.other.io.de",
+      "match": "\\b(in|out)\\b"
+    },
+    {
+      "name": "constant.language.boolean.de",
+      "match": "\\b(true|false|nil)\\b"
+    },
+    {
+      "name": "keyword.operator.logical.de",
+      "match": "\\b(eq|neq|and|or)\\b|==|!=|&&|\\|\\||!|=|<|>|<=|>="
+    },
+    {
+      "name": "constant.numeric.de",
+      "match": "\\b[0-9]+(\\.[0-9]+)?\\b"
+    }
+  ]
+}

@@ -1,6 +1,5 @@
 #include "parser.hpp"
 
-// VarDeclNode implementation
 std::string VarDeclNode::toCPP() const {
     std::string cppType;
     if (isCustomType) {
@@ -115,12 +114,21 @@ std::unique_ptr<ASTNode> Parser::declaration() {
                 auto node = std::make_unique<VarDeclNode>();
                 node->isCustomType = true;
                 node->customTypeName = target;
+
                 if (match({TokenType::LBRACKET})) {
                     node->arraySize = parseExpression();
                     consume(TokenType::RBRACKET, "Expected ']'.");
                     node->isArray = true;
                 }
+
                 node->identifier = consume(TokenType::IDENTIFIER, "Expected variable name.").value;
+
+                if (!node->isArray && match({TokenType::LBRACKET})) {
+                    node->arraySize = parseExpression();
+                    consume(TokenType::RBRACKET, "Expected ']'.");
+                    node->isArray = true;
+                }
+
                 if (match({TokenType::ASSIGN})) node->expression = parseExpression();
                 consume(TokenType::SEMICOLON, "Expected ';'.");
                 return node;
@@ -337,6 +345,12 @@ std::unique_ptr<ASTNode> Parser::varDeclaration(TokenType type) {
     Token name = consume(TokenType::IDENTIFIER, "Expected variable name.");
     node->identifier = name.value;
 
+    if (!node->isArray && match({TokenType::LBRACKET})) {
+        node->arraySize = parseExpression();
+        consume(TokenType::RBRACKET, "Expected ']'.");
+        node->isArray = true;
+    }
+
     if (match({TokenType::ASSIGN})) {
         node->expression = parseExpression();
     }
@@ -489,7 +503,6 @@ std::unique_ptr<ASTNode> Parser::flpDeclaration() {
     consume(TokenType::LPAREN, "Expected '(' after 'flp'.");
 
     std::string init;
-    // 1. Check if we are declaring a new variable: flp (i j = 0; ...)
     if (matchPrimitiveType()) {
         TokenType type = previous().type;
         Token name = consume(TokenType::IDENTIFIER, "Expected variable name.");
@@ -498,11 +511,9 @@ std::unique_ptr<ASTNode> Parser::flpDeclaration() {
         init = FnDeclNode::typeToString(type) + " " + name.value + " = " + expr->toCPP();
         consume(TokenType::SEMICOLON, "Expected ';' after loop initialization.");
     }
-    // 2. Check if we are using an existing variable: flp (j = 0; ...)
     else {
-        auto assign = declaration(); // This handles assignments like j = 0;
+        auto assign = declaration();
         init = assign->toCPP();
-        // Remove trailing newline/semicolon from toCPP for the 'for' header
         if (!init.empty() && init.back() == '\n') init.pop_back();
         if (!init.empty() && init.back() == ';') init.pop_back();
     }

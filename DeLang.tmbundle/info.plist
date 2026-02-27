@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>name</key>
+	<string>DeLang</string>
+	<key>uuid</key>
+	<string>7D3B5C10-E62C-4A8E-9C8D-0F6A8B3A1E2C</string>
+	<key>contactName</key>
+	<string>ArtDoesStuff</string>
+	<key>description</key>
+	<string>DeLang Syntax Highlighting Bundle</string>
+</dict>
+</plist>

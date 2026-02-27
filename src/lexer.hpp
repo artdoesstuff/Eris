@@ -31,10 +31,10 @@ enum class TokenType {
 
     EQ,             // eq or == -> ==
     NEQ,            // neq or != -> !=
-    LT,             // <
-    GT,             // >
-    LTE,            // <=
-    GTE,            // >=
+    LT,             // lt or < -> <
+    GT,             // gt or > -> >
+    LTE,            // lte or <= -> <=
+    GTE,            // gte or >= -> >=
     AND,            // and or && -> &&
     OR,             // or or || -> ||
 

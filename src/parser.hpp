@@ -9,13 +9,11 @@
 #include <iostream>
 #include <set>
 
-// Base Node
 struct ASTNode {
     virtual ~ASTNode() = default;
     virtual std::string toCPP() const = 0;
 };
 
-// --- EXPRESSION NODES ---
 struct ExprNode : public ASTNode {
     virtual ~ExprNode() = default;
 };
@@ -65,12 +63,10 @@ struct BinaryExprNode : public ExprNode {
         else if (opType == TokenType::AND) opStr = "&&";
         else if (opType == TokenType::OR) opStr = "||";
 
-        // Removed outer parentheses here to avoid the double-paren warning in 'if' and 'while'
         return left->toCPP() + " " + opStr + " " + right->toCPP();
     }
 };
 
-// --- STATEMENT NODES ---
 struct VarDeclNode : public ASTNode {
     TokenType primitiveType;
     std::string customTypeName;
@@ -229,7 +225,7 @@ struct LpNode : public ASTNode {
 struct FlpNode : public ASTNode {
     std::string init;
     std::unique_ptr<ExprNode> condition;
-    std::string increment; // Changed to string for easier manipulation in the header
+    std::string increment;
     std::vector<std::unique_ptr<ASTNode>> body;
     std::string toCPP() const override {
         std::string cpp = "for (" + init + "; " + condition->toCPP() + "; " + increment + ") {\n";
