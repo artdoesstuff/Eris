@@ -1,0 +1,15 @@
+{
+    "name": "DeLang",
+    "contributes": {
+        "languages": [{
+            "id": "de",
+            "extensions": [".de"],
+            "configuration": "./config.json"
+        }],
+        "grammars": [{
+            "language": "de",
+            "scopeName": "source.de",
+            "path": "./Syntaxes/delang.tmLanguage.json"
+        }]
+    }
+}
