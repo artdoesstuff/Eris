@@ -29,6 +29,10 @@ Let's be real with ourselves — learning a new language when something is clear
 |`str`|`struct`|
 |`eq`/`==`|`==`|
 |`neq`/`!=`|`!=`|
+|`lt`/`<`|`<`|
+|`lte`/`<=`|`<=`|
+|`gt`/`>`|`>`|
+|`gte`/`>=`|`>=`|
 |`and`/`&&`|`&&`|
 |`or`/`\|\|`|`\|\|`|
 |`flp`|`for`|
