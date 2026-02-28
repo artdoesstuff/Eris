@@ -7,40 +7,60 @@
 #include <iostream>
 
 enum class TokenType {
-    TYPE_I8,        // i8 -> int8_t
-    TYPE_U8,        // u8 -> uint8_t
-    TYPE_I16,       // i16 -> int16_t
-    TYPE_I,         // i -> int32_t
-    TYPE_I32,       // i32 -> int32_t
-    TYPE_U,         // u -> uint32_t
-    TYPE_U32,       // u32 -> uint32_t
-    TYPE_I64,       // i64 -> int64_t
-    TYPE_U64,       // i64 -> uint64_t
-    TYPE_L,         // l -> long
-    TYPE_LL,        // ll -> long long
-    TYPE_F,         // f -> float
-    TYPE_D,         // d -> double
-    TYPE_LD,        // ld -> long double
-    TYPE_S,         // s -> std::string
-    TYPE_STR,       // str -> struct
-    TYPE_B,         // b -> bool
-    TYPE_V,         // v -> void
+    // Integer ty[es
+    TYPE_I8,        // i8   -> int8_t
+    TYPE_U8,        // u8   -> uint8_t
+    TYPE_I16,       // i16  -> int16_t
+    TYPE_I,         // i    -> int32_t
+    TYPE_I32,       // i32  -> int32_t
+    TYPE_U,         // u    -> uint32_t
+    TYPE_U32,       // u32  -> uint32_t
+    TYPE_I64,       // i64  -> int64_t
+    TYPE_U64,       // u64  -> uint64_t
+    TYPE_L,         // l    -> long
+    TYPE_LL,        // ll   -> long long
 
-    TRUE,           // true -> true
-    FALSE,          // false -> false
+    // Float types
+    TYPE_F,         // f    -> float
+    TYPE_D,         // d    -> double
+    TYPE_LD,        // ld   -> long double
 
-    EQ,             // eq or == -> ==
-    NEQ,            // neq or != -> !=
-    LT,             // lt or < -> <
-    GT,             // gt or > -> >
-    LTE,            // lte or <= -> <=
-    GTE,            // gte or >= -> >=
-    AND,            // and or && -> &&
-    OR,             // or or || -> ||
+    // Other types
+    TYPE_S,         // s    -> std::string
+    TYPE_STR,       // str  -> struct
+    TYPE_B,         // b    -> bool
+    TYPE_V,         // v    -> void
 
-    LP,             // lp -> while
+    // Boolean literals
+    TRUE,
+    FALSE,
+
+    // Comparison operators
+    EQ,             // eq  / ==
+    NEQ,            // neq / !=
+    LT,             // lt  / <
+    GT,             // gt  / >
+    LTE,            // lte / <=
+    GTE,            // gte / >=
+
+    // Logical operators
+    AND,            // and / &&
+    OR,             // or  / ||
+    NOT,            // not / !
+
+    // Bitwise operators
+    BND,            // bnd  -> &
+    BOR,            // bor  -> |
+    BXOR,           // bxor -> ^
+    BNOT,           // bnot -> ~  (unary)
+    SHL,            // shl  -> <<
+    SHR,            // shr  -> >>
+
+    // Loop keywords
+    LP,             // lp  -> while
     FLP,            // flp -> for
 
+    // Arithmetic operators
     PLUS,           // +
     MINUS,          // -
     STAR,           // *
@@ -48,6 +68,7 @@ enum class TokenType {
     MODULO,         // %
     ASSIGN,         // =
 
+    // Delimiters
     SEMICOLON,      // ;
     LBRACE,         // {
     RBRACE,         // }
@@ -59,21 +80,31 @@ enum class TokenType {
     LBRACKET,       // [
     RBRACKET,       // ]
 
-    FN,             // fn -> void
-    RET,            // ret -> return
-    CHK,            // chk -> if
-    EL,             // el -> else
-    ADD,            // add -> #include
-    NIL,            // nil -> nullptr
+    // Declaration keywords
+    FN,             // fn       -> function
+    RET,            // ret      -> return
+    CHK,            // chk      -> if
+    EL,             // el       -> else
+    ADD,            // add      -> file include
+    NIL,            // nil      -> nullptr
+    CONST,          // const    -> constexpr
+    EN,             // en       -> enum class
+    MATCH,          // match    -> switch
+    CASE,           // case
+    BRK,            // brk      -> break
+    CON,            // con      -> continue
+    CAST,           // cast     -> explicit type cast
+    RAW,            // raw      -> verbatim C++ block
 
     // Literals & Identifiers
     IDENTIFIER,
     NUMBER,
     STRING_LITERAL,
+    RAW_BLOCK,      // content between raw { ... }
 
     // I/O
-    IN,             // in
-    OUT,            // out
+    IN,             // in  -> std::cin >>
+    OUT,            // out -> std::cout <<
 
     // Control
     EOF_TOKEN,
@@ -98,7 +129,6 @@ private:
     int line;
     int column;
     std::vector<Token> tokens;
-
     bool hadError = false;
 
     std::unordered_map<std::string, TokenType> keywords;
@@ -112,5 +142,6 @@ private:
     void identifierOrKeyword();
     void number();
     void stringLiteral();
+    void rawBlock();
     void addToken(TokenType type, std::string value);
 };
