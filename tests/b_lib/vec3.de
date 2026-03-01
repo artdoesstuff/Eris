@@ -1,0 +1,131 @@
+add "b_lib/math.de";
+
+str Vec3 {
+    ld x;
+    ld y;
+    ld z;
+};
+
+fn Vec3 v3(ld x, ld y, ld z) {
+    Vec3 vv;
+    vv.x = x;
+    vv.y = y;
+    vv.z = z;
+    ret vv;
+}
+
+fn Vec3 v3_zero()    { ret v3(0.0,  0.0,  0.0); }
+fn Vec3 v3_one()     { ret v3(1.0,  1.0,  1.0); }
+fn Vec3 v3_right()   { ret v3(1.0,  0.0,  0.0); }
+fn Vec3 v3_up()      { ret v3(0.0,  1.0,  0.0); }
+fn Vec3 v3_fwd()     { ret v3(0.0,  0.0, -1.0); }
+fn Vec3 v3_left()    { ret v3(-1.0, 0.0,  0.0); }
+fn Vec3 v3_down()    { ret v3(0.0, -1.0,  0.0); }
+fn Vec3 v3_back()    { ret v3(0.0,  0.0,  1.0); }
+
+fn Vec3 v3_add(Vec3 a, Vec3 rhs) { ret v3(a.x+rhs.x, a.y+rhs.y, a.z+rhs.z); }
+fn Vec3 v3_sub(Vec3 a, Vec3 rhs) { ret v3(a.x-rhs.x, a.y-rhs.y, a.z-rhs.z); }
+fn Vec3 v3_mul(Vec3 a, ld sc)    { ret v3(a.x*sc,    a.y*sc,    a.z*sc);    }
+fn Vec3 v3_div(Vec3 a, ld sc)    { ret v3(a.x/sc,    a.y/sc,    a.z/sc);    }
+fn Vec3 v3_neg(Vec3 a)           { ret v3(a.x*-1.0, a.y*-1.0, a.z*-1.0);   }
+
+fn Vec3 v3_scale(Vec3 a, Vec3 rhs) { ret v3(a.x*rhs.x, a.y*rhs.y, a.z*rhs.z); }
+
+fn ld v3_len_sq(Vec3 a)            { ret a.x*a.x + a.y*a.y + a.z*a.z; }
+fn ld v3_len(Vec3 a)               { ret sqrt(v3_len_sq(a)); }
+
+fn ld v3_dist_sq(Vec3 a, Vec3 rhs) {
+    ld dx = a.x - rhs.x;
+    ld dy = a.y - rhs.y;
+    ld dz = a.z - rhs.z;
+    ret dx*dx + dy*dy + dz*dz;
+}
+fn ld v3_dist(Vec3 a, Vec3 rhs)    { ret sqrt(v3_dist_sq(a, rhs)); }
+
+fn Vec3 v3_norm(Vec3 a) {
+    ld len = v3_len(a);
+    chk (len < 0.0000001) { ret v3_zero(); }
+    ret v3_div(a, len);
+}
+
+fn Vec3 v3_norm_or(Vec3 a, Vec3 fallback) {
+    ld len = v3_len(a);
+    chk (len < 0.0000001) { ret fallback; }
+    ret v3_div(a, len);
+}
+
+fn ld v3_dot(Vec3 a, Vec3 rhs)   { ret a.x*rhs.x + a.y*rhs.y + a.z*rhs.z; }
+
+fn Vec3 v3_cross(Vec3 a, Vec3 rhs) {
+    ret v3(
+        a.y*rhs.z - a.z*rhs.y,
+        a.z*rhs.x - a.x*rhs.z,
+        a.x*rhs.y - a.y*rhs.x
+    );
+}
+
+fn Vec3 v3_project(Vec3 a, Vec3 rhs) {
+    ld rlen2 = v3_len_sq(rhs);
+    chk (rlen2 < 0.0000001) { ret v3_zero(); }
+    ret v3_mul(rhs, v3_dot(a, rhs) / rlen2);
+}
+
+fn Vec3 v3_reflect(Vec3 a, Vec3 n) {
+    ret v3_sub(a, v3_mul(n, 2.0 * v3_dot(a, n)));
+}
+
+fn ld v3_angle_between(Vec3 a, Vec3 rhs) {
+    ld dot_val = v3_dot(v3_norm(a), v3_norm(rhs));
+    ret acos(clamp(dot_val, -1.0, 1.0));
+}
+
+fn Vec3 v3_lerp(Vec3 a, Vec3 rhs, ld t) {
+    ret v3(lerp(a.x, rhs.x, t), lerp(a.y, rhs.y, t), lerp(a.z, rhs.z, t));
+}
+
+fn Vec3 v3_move_toward(Vec3 a, Vec3 tgt, ld max_dist) {
+    ld dist = v3_dist(a, tgt);
+    chk (dist <= max_dist) { ret tgt; }
+    ret v3_lerp(a, tgt, max_dist / dist);
+}
+
+fn Vec3 v3_slerp(Vec3 a, Vec3 rhs, ld t) {
+    ld dot_ab = clamp(v3_dot(a, rhs), -1.0, 1.0);
+    ld theta = acos(dot_ab) * t;
+    Vec3 rel = v3_norm(v3_sub(rhs, v3_mul(a, dot_ab)));
+    Vec3 part1 = v3_mul(a, cos(theta));
+    Vec3 part2 = v3_mul(rel, sin(theta));
+    ret v3_add(part1, part2);
+}
+
+fn Vec3 v3_abs(Vec3 a)              { ret v3(abso(a.x), abso(a.y), abso(a.z)); }
+fn Vec3 v3_min(Vec3 a, Vec3 rhs)    { ret v3(min(a.x,rhs.x), min(a.y,rhs.y), min(a.z,rhs.z)); }
+fn Vec3 v3_max(Vec3 a, Vec3 rhs)    { ret v3(max(a.x,rhs.x), max(a.y,rhs.y), max(a.z,rhs.z)); }
+
+fn Vec3 v3_clamp(Vec3 val, Vec3 lo, Vec3 hi) {
+    ret v3(
+        clamp(val.x, lo.x, hi.x),
+        clamp(val.y, lo.y, hi.y),
+        clamp(val.z, lo.z, hi.z)
+    );
+}
+
+fn Vec3 v3_floor(Vec3 a) {
+    ld fx = floor(a.x);
+    ld fy = floor(a.y);
+    ld fz = floor(a.z);
+    ret v3(fx, fy, fz);
+}
+
+fn Vec3 v3_ceil(Vec3 a) {
+    ld cx = ceil(a.x);
+    ld cy = ceil(a.y);
+    ld cz = ceil(a.z);
+    ret v3(cx, cy, cz);
+}
+
+fn b v3_eq(Vec3 a, Vec3 rhs)                { ret a.x==rhs.x and a.y==rhs.y and a.z==rhs.z; }
+fn b v3_nearly_eq(Vec3 a, Vec3 rhs, ld eps) {
+    ret nearly_eq(a.x, rhs.x, eps) and nearly_eq(a.y, rhs.y, eps) and nearly_eq(a.z, rhs.z, eps);
+}
+fn b v3_is_zero(Vec3 a) { ret v3_len_sq(a) < 0.0000001; }

@@ -746,7 +746,9 @@ std::unique_ptr<ExprNode> Parser::parsePrimary() {
         bin->opType  = TokenType::MINUS;
         bin->opValue = "-";
         bin->right   = std::move(right);
-        return bin;
+        auto group = std::make_unique<GroupingExprNode>();
+        group->expression = std::move(bin);
+        return group;
     }
 
     throw std::runtime_error("Expected expression.");
