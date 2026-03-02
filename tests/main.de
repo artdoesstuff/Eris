@@ -1,1 +1,15 @@
-// INVALID EXAMPLE - CHECK AGAIN NEXT TIME
+add "b_lib/b_glib/draw.de";
+add "b_lib/b_glib/window.de";
+
+win_open(600, 600, "DeLang Window");
+
+lp(win_is_open()) {
+    lp(win_poll()) {
+        chk(win_ev_kind() eq 1)   { win_close(); }
+    }
+
+    draw_clear(color_rgb(243, 238, 225));
+    draw_rect_fill(200, 200, 150, 150, color_rgb(30, 30, 30));
+
+    win_present();
+}
