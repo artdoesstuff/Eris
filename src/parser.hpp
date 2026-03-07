@@ -83,6 +83,18 @@ struct CallExprNode : public ExprNode {
         // ord(s)           -> (int32_t)(s)[0]
         if (callee == "ord" && arguments.size() == 1)
             return "((int32_t)(" + arguments[0]->toCPP() + ")[0])";
+        // arr_size(a)  -> (int32_t)(a).size()
+        if (callee == "arr_size" && arguments.size() == 1)
+            return "((int32_t)(" + arguments[0]->toCPP() + ").size())";
+        // arr_empty(a) -> (a).empty()
+        if (callee == "arr_empty" && arguments.size() == 1)
+            return "((bool)(" + arguments[0]->toCPP() + ").empty())";
+        // arr_back(a)  -> (a).back()
+        if (callee == "arr_back" && arguments.size() == 1)
+            return "(" + arguments[0]->toCPP() + ").back()";
+        // arr_front(a) -> (a).front()
+        if (callee == "arr_front" && arguments.size() == 1)
+            return "(" + arguments[0]->toCPP() + ").front()";
 
         std::string cpp = callee + "(";
         for (size_t i = 0; i < arguments.size(); ++i) {
@@ -131,7 +143,7 @@ struct VarDeclNode : public ASTNode {
     TokenType   primitiveType;
     std::string customTypeName;
     bool isCustomType = false;
-    bool isConst      = false;
+    bool isConst      = false;   // NEW: const/constexpr
     std::string identifier;
     std::unique_ptr<ExprNode> expression;
     std::unique_ptr<ExprNode> arraySize;
@@ -264,6 +276,7 @@ struct StructDeclNode : public ASTNode {
             }
 
             if (f.isArray && !f.arraySize.empty()) {
+                // Fixed-size: emit as C array  type name[size];
                 cpp += "    " + typeStr + " " + f.name + "[" + f.arraySize + "];\n";
             } else {
                 cpp += "    " + typeStr + " " + f.name + ";\n";
@@ -276,7 +289,7 @@ struct StructDeclNode : public ASTNode {
 struct EnumValue {
     std::string name;
     bool        hasValue = false;
-    std::string value;
+    std::string value;   // explicit value if set
 };
 
 struct EnumDeclNode : public ASTNode {
@@ -284,7 +297,7 @@ struct EnumDeclNode : public ASTNode {
     std::vector<EnumValue> values;
 
     std::string toCPP() const override {
-        std::string cpp = "enum class " + name + " : int32_t {\n";
+        std::string cpp = "enum " + name + " : int32_t {\n";
         for (size_t i = 0; i < values.size(); ++i) {
             cpp += "    " + values[i].name;
             if (values[i].hasValue) cpp += " = " + values[i].value;
