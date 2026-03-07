@@ -6,12 +6,9 @@
 #include "lexer.hpp"
 #include "parser.hpp"
 
-// ============================================================
-//  Detect which C++ compiler is available
-// ============================================================
-
 static std::string findCompiler() {
     if (std::system("clang++ --version > /dev/null 2>&1") == 0) return "clang++";
+    if (std::system("g++ --version > /dev/null 2>&1")     == 0) return "g++";
     return "";
 }
 
@@ -47,10 +44,6 @@ static std::string extractLinkFlags(const std::string& cpp) {
     return flags;
 }
 
-// ============================================================
-//  main
-// ============================================================
-
 int main(int argc, char* argv[]) {
     if (argc < 2) {
         std::cerr << "Usage: delang <file.de> [--emit] [-o <output>]\n"
@@ -60,7 +53,7 @@ int main(int argc, char* argv[]) {
     }
 
     std::string sourceFile;
-    std::string outputBinary = "delang";
+    std::string outputBinary = "de_run";
     bool        emitOnly     = false;
 
     for (int i = 1; i < argc; ++i) {
@@ -75,7 +68,6 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    // ---- Read source ----
     std::ifstream file(sourceFile);
     if (!file.is_open()) {
         std::cerr << "Could not open file: " << sourceFile << "\n";
@@ -85,7 +77,6 @@ int main(int argc, char* argv[]) {
     buffer << file.rdbuf();
     std::string source = buffer.str();
 
-    // ---- Lex + Parse ----
     Lexer lexer(source);
     auto  tokens = lexer.tokenize();
 
@@ -94,19 +85,16 @@ int main(int argc, char* argv[]) {
 
     std::string generatedCpp = ast->toCPP();
 
-    // ---- --emit mode ----
     if (emitOnly) {
         std::cout << generatedCpp;
         return 0;
     }
 
-    // ---- Write temp file ----
     std::string tempCpp = ".temp_output.cpp";
     std::ofstream outFile(tempCpp);
     outFile << generatedCpp;
     outFile.close();
 
-    // ---- Find compiler ----
     std::string cxx = findCompiler();
     if (cxx.empty()) {
         std::cerr << "Error: No C++ compiler found (tried clang++).\n";
@@ -114,10 +102,8 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    // ---- Collect extra linker flags from @delang_link pragmas ----
     std::string linkFlags = extractLinkFlags(generatedCpp);
 
-    // ---- Compile ----
     std::string compileCmd =
         cxx + " -std=c++26 -O2 -Wall -Wno-unused-variable "
         + tempCpp + " -o " + outputBinary
@@ -128,6 +114,7 @@ int main(int argc, char* argv[]) {
 
     if (compileResult == 0) {
         std::system(("./" + outputBinary).c_str());
+        std::system(("rm -f " + tempCpp + " " + outputBinary).c_str());
     } else {
         std::cerr << "\nDeLang Error: Compiler failed on transpiled code.\n";
         std::cerr << "Tip: run 'delang " << sourceFile
