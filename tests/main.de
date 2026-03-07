@@ -9,7 +9,5 @@ lp(win_is_open()) {
     }
 
     draw_clear(color_rgb(243, 238, 225));
-    draw_rect_fill(200, 200, 150, 150, color_rgb(30, 30, 30));
-
     win_present();
 }
