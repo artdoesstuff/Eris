@@ -39,20 +39,26 @@ std::string VarDeclNode::toCPP() const {
     return prefix + cppType + " " + identifier + outExpr + ";\n";
 }
 
-Parser::Parser(std::vector<Token> tokens, std::set<std::string>* included)
+Parser::Parser(std::vector<Token> tokens, std::set<std::string>* included,
+               std::map<std::string, std::set<std::string>>* feMap)
     : tokens(std::move(tokens)),
-      includedFiles(included ? included : &localIncluded) {}
+      includedFiles(included ? included : &localIncluded),
+      fileEnums(feMap ? feMap : &localFileEnums) {}
 
 std::unique_ptr<ProgramNode> Parser::parse() {
     auto program = std::make_unique<ProgramNode>();
 
     while (!isAtEnd() && peek().type != TokenType::EOF_TOKEN) {
-
         if (match({TokenType::ADD})) {
             Token fileNameToken = consume(TokenType::STRING_LITERAL, "Expected file path after 'add'.");
             std::string filePath = fileNameToken.value;
             if (check(TokenType::SEMICOLON)) advance();
-            if (includedFiles->count(filePath)) continue;
+            if (includedFiles->count(filePath)) {
+                auto it = fileEnums->find(filePath);
+                if (it != fileEnums->end())
+                    for (auto& e : it->second) knownEnums.insert(e);
+                continue;
+            }
             includedFiles->insert(filePath);
 
             std::ifstream file(filePath);
@@ -62,9 +68,10 @@ std::unique_ptr<ProgramNode> Parser::parse() {
 
             Lexer libLexer(source);
             auto  libTokens = libLexer.tokenize();
-            Parser libParser(libTokens, includedFiles);
+            Parser libParser(libTokens, includedFiles, fileEnums);
             auto  libAST = libParser.parse();
 
+            for (auto& e : libParser.knownEnums) (*fileEnums)[filePath].insert(e);
             for (auto& e : libParser.knownEnums) knownEnums.insert(e);
 
             for (auto& g : libAST->globals)
@@ -115,8 +122,8 @@ std::unique_ptr<ASTNode> Parser::declaration() {
             consume(TokenType::SEMICOLON, "Expected ';' after 'brk'.");
             return std::make_unique<BreakNode>();
         }
-        if (match({TokenType::CON})) {
-            consume(TokenType::SEMICOLON, "Expected ';' after 'con'.");
+        if (match({TokenType::CNT})) {
+            consume(TokenType::SEMICOLON, "Expected ';' after 'cnt'.");
             return std::make_unique<ContinueNode>();
         }
         if (match({TokenType::OUT})) return outputDeclaration();
@@ -184,7 +191,6 @@ std::unique_ptr<ASTNode> Parser::declaration() {
                 node->identifier = target + "(" + args + ")";
                 return node;
             }
-
             consume(TokenType::ASSIGN, "Expected '=' for assignment.");
             auto node = std::make_unique<AssignNode>();
             node->identifier  = target;
@@ -746,9 +752,7 @@ std::unique_ptr<ExprNode> Parser::parsePrimary() {
         bin->opType  = TokenType::MINUS;
         bin->opValue = "-";
         bin->right   = std::move(right);
-        auto group = std::make_unique<GroupingExprNode>();
-        group->expression = std::move(bin);
-        return group;
+        return bin;
     }
 
     throw std::runtime_error("Expected expression.");

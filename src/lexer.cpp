@@ -29,7 +29,7 @@ Lexer::Lexer(std::string source)
         {"fn",   TokenType::FN},         {"ret",  TokenType::RET},
         {"chk",  TokenType::CHK},        {"el",   TokenType::EL},
         {"add",  TokenType::ADD},
-        {"brk",  TokenType::BRK},        {"con",  TokenType::CON},
+        {"brk",  TokenType::BRK},        {"cnt",  TokenType::CNT},
         {"const",TokenType::CONST},
         {"en",   TokenType::EN},
         {"match",TokenType::MATCH},
