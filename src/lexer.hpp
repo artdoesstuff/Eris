@@ -92,7 +92,7 @@ enum class TokenType {
     MATCH,          // match    -> switch
     CASE,           // case
     BRK,            // brk      -> break
-    CON,            // con      -> continue
+    CNT,            // cnt      -> continue
     CAST,           // cast     -> explicit type cast
     RAW,            // raw      -> verbatim C++ block
 

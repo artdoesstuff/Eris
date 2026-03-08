@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <iostream>
 #include <set>
+#include <map>
 
 struct ASTNode {
     virtual ~ASTNode() = default;
@@ -24,7 +25,7 @@ struct LiteralExprNode : public ExprNode {
 };
 
 struct VarExprNode : public ExprNode {
-    std::string name;
+    std::string name;   // may already contain "::" separators for enum access
     std::string toCPP() const override { return name; }
 };
 
@@ -143,7 +144,7 @@ struct VarDeclNode : public ASTNode {
     TokenType   primitiveType;
     std::string customTypeName;
     bool isCustomType = false;
-    bool isConst      = false;   // NEW: const/constexpr
+    bool isConst      = false;
     std::string identifier;
     std::unique_ptr<ExprNode> expression;
     std::unique_ptr<ExprNode> arraySize;
@@ -494,7 +495,8 @@ struct ProgramNode : public ASTNode {
 
 class Parser {
 public:
-    explicit Parser(std::vector<Token> tokens, std::set<std::string>* included = nullptr);
+    explicit Parser(std::vector<Token> tokens, std::set<std::string>* included = nullptr,
+                    std::map<std::string, std::set<std::string>>* feMap = nullptr);
     std::unique_ptr<ProgramNode> parse();
 
 private:
@@ -505,6 +507,9 @@ private:
     std::set<std::string>  localIncluded;
     std::set<std::string>* includedFiles;
     std::set<std::string>  knownEnums;
+
+    std::map<std::string, std::set<std::string>>  localFileEnums;
+    std::map<std::string, std::set<std::string>>* fileEnums;
 
     std::unique_ptr<ASTNode> declaration();
     std::unique_ptr<ASTNode> varDeclaration(TokenType type, bool isConst = false);
@@ -531,6 +536,7 @@ private:
     std::unique_ptr<ExprNode> parseFactor();
     std::unique_ptr<ExprNode> parsePrimary();
 
+    // ---- Token helpers ----
     bool  isAtEnd()    const;
     Token peek()       const;
     Token previous()   const;
