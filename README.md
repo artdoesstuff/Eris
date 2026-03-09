@@ -1,6 +1,6 @@
 # DeLang
 
-DeLang is a compiled language that transpiles to C++17. It is designed to be terse and close to the metal, while avoiding C++'s more verbose boilerplate. The compiler (`delang`) parses `.de` source files, emits a single `.cpp` file, and invokes `g++` or `clang++` to produce a native binary.
+DeLang is a compiled language that transpiles to C++26. It is designed to be terse and close to the metal, while avoiding C++'s more verbose boilerplate. The compiler (`delang`) parses `.de` source files, emits a single `.cpp` file, and invokes `g++` or `clang++` to produce a native binary.
 
 ---
 
