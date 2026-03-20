@@ -1,13 +1,7 @@
-add "b_lib/b_glib/draw.de";
-add "b_lib/b_glib/window.de";
+add "b_glib/window.de";
 
-win_open(600, 600, "DeLang Window");
-
+win_open(800, 600, "Win");
 lp(win_is_open()) {
-    lp(win_poll()) {
-        chk(win_ev_kind() eq 1)   { win_close(); }
-    }
-
-    draw_clear(color_rgb(243, 238, 225));
+    lp(win_poll()) { chk(win_ev_kind() eq EvKind.EV_QUIT) { win_close(); } }
     win_present();
 }

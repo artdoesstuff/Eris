@@ -9,6 +9,7 @@ std::string VarDeclNode::toCPP() const {
             case TokenType::TYPE_I8:  cppType = "int8_t";      break;
             case TokenType::TYPE_U8:  cppType = "uint8_t";     break;
             case TokenType::TYPE_I16: cppType = "int16_t";     break;
+            case TokenType::TYPE_U16: cppType = "uint16_t";     break;
             case TokenType::TYPE_I:
             case TokenType::TYPE_I32: cppType = "int32_t";     break;
             case TokenType::TYPE_U:
@@ -126,6 +127,14 @@ std::unique_ptr<ASTNode> Parser::declaration() {
             consume(TokenType::SEMICOLON, "Expected ';' after 'cnt'.");
             return std::make_unique<ContinueNode>();
         }
+        if (match({TokenType::INC, TokenType::DEC})) {
+            std::string op = previous().value;
+            std::string target = consume(TokenType::IDENTIFIER, "Expected variable name after increment/decrement.").value;
+            consume(TokenType::SEMICOLON, "Expected ';' after statement.");
+            auto node = std::make_unique<AssignNode>();
+            node->identifier = op + target;
+            return node;
+        }
         if (match({TokenType::OUT})) return outputDeclaration();
         if (match({TokenType::IN}))  return inputDeclaration();
         if (match({TokenType::CHK}))   return chkDeclaration();
@@ -177,20 +186,58 @@ std::unique_ptr<ASTNode> Parser::declaration() {
             }
 
             if (match({TokenType::LPAREN})) {
-                std::string args;
+                auto call = std::make_unique<CallExprNode>();
+                call->callee = target;
                 if (!check(TokenType::RPAREN)) {
-                    do {
-                        auto argExpr = parseExpression();
-                        args += argExpr->toCPP();
-                        if (check(TokenType::COMMA)) args += ", ";
-                    } while (match({TokenType::COMMA}));
+                    do { call->arguments.push_back(parseExpression()); }
+                    while (match({TokenType::COMMA}));
                 }
                 consume(TokenType::RPAREN, "Expected ')'.");
                 consume(TokenType::SEMICOLON, "Expected ';'.");
                 auto node = std::make_unique<AssignNode>();
-                node->identifier = target + "(" + args + ")";
+                node->identifier = call->toCPP();
                 return node;
             }
+
+            if (match({TokenType::INC})) {
+                consume(TokenType::SEMICOLON, "Expected ';' after '++'.");
+                auto node = std::make_unique<AssignNode>();
+                node->identifier = target + "++";
+                return node;
+            }
+            if (match({TokenType::DEC})) {
+                consume(TokenType::SEMICOLON, "Expected ';' after '--'.");
+                auto node = std::make_unique<AssignNode>();
+                node->identifier = target + "--";
+                return node;
+            }
+
+            {
+                struct CompoundOp { TokenType tt; std::string op; };
+                static const CompoundOp compoundOps[] = {
+                    {TokenType::PLUS_ASSIGN,   "+="},
+                    {TokenType::MINUS_ASSIGN,  "-="},
+                    {TokenType::STAR_ASSIGN,   "*="},
+                    {TokenType::SLASH_ASSIGN,  "/="},
+                    {TokenType::MODULO_ASSIGN, "%="},
+                    {TokenType::AND_ASSIGN,    "&="},
+                    {TokenType::OR_ASSIGN,     "|="},
+                    {TokenType::XOR_ASSIGN,    "^="},
+                    {TokenType::SHL_ASSIGN,    "<<="},
+                    {TokenType::SHR_ASSIGN,    ">>="},
+                };
+                for (auto& cop : compoundOps) {
+                    if (match({cop.tt})) {
+                        auto node = std::make_unique<AssignNode>();
+                        node->identifier = target;
+                        node->op         = cop.op;
+                        node->expression = parseExpression();
+                        consume(TokenType::SEMICOLON, "Expected ';' after compound assignment.");
+                        return node;
+                    }
+                }
+            }
+
             consume(TokenType::ASSIGN, "Expected '=' for assignment.");
             auto node = std::make_unique<AssignNode>();
             node->identifier  = target;
@@ -420,12 +467,42 @@ std::unique_ptr<ASTNode> Parser::flpDeclaration() {
     consume(TokenType::SEMICOLON, "Expected ';' after condition.");
 
     std::string inc;
-    auto incExpr = parseExpression();
-    if (match({TokenType::ASSIGN})) {
-        auto right = parseExpression();
-        inc = incExpr->toCPP() + " = " + right->toCPP();
+    if (match({TokenType::INC, TokenType::DEC})) {
+        std::string op = previous().value;
+        Token nm = consume(TokenType::IDENTIFIER, "Expected variable name after prefix ++/--.");
+        inc = op + nm.value;
     } else {
-        inc = incExpr->toCPP();
+        auto incExpr = parseExpression();
+        struct CompoundOp { TokenType tt; std::string op; };
+        static const CompoundOp compoundOps[] = {
+            {TokenType::PLUS_ASSIGN,   "+="},
+            {TokenType::MINUS_ASSIGN,  "-="},
+            {TokenType::STAR_ASSIGN,   "*="},
+            {TokenType::SLASH_ASSIGN,  "/="},
+            {TokenType::MODULO_ASSIGN, "%="},
+            {TokenType::AND_ASSIGN,    "&="},
+            {TokenType::OR_ASSIGN,     "|="},
+            {TokenType::XOR_ASSIGN,    "^="},
+            {TokenType::SHL_ASSIGN,    "<<="},
+            {TokenType::SHR_ASSIGN,    ">>="},
+        };
+        bool matched = false;
+        for (auto& cop : compoundOps) {
+            if (match({cop.tt})) {
+                auto right = parseExpression();
+                inc = incExpr->toCPP() + " " + cop.op + " " + right->toCPP();
+                matched = true;
+                break;
+            }
+        }
+        if (!matched) {
+            if (match({TokenType::ASSIGN})) {
+                auto right = parseExpression();
+                inc = incExpr->toCPP() + " = " + right->toCPP();
+            } else {
+                inc = incExpr->toCPP();
+            }
+        }
     }
 
     consume(TokenType::RPAREN, "Expected ')'.");
@@ -682,6 +759,20 @@ std::unique_ptr<ExprNode> Parser::parsePrimary() {
         node->expression  = std::move(operand);
         return node;
     }
+    if (match({TokenType::INC})) {
+        auto operand = parsePrimary();
+        auto node = std::make_unique<UnaryExprNode>();
+        node->op      = "++";
+        node->operand = std::move(operand);
+        return node;
+    }
+    if (match({TokenType::DEC})) {
+        auto operand = parsePrimary();
+        auto node = std::make_unique<UnaryExprNode>();
+        node->op      = "--";
+        node->operand = std::move(operand);
+        return node;
+    }
     if (match({TokenType::BNOT})) {
         auto operand = parsePrimary();
         auto node = std::make_unique<UnaryExprNode>();
@@ -732,6 +823,25 @@ std::unique_ptr<ExprNode> Parser::parsePrimary() {
             return node;
         }
 
+        if (match({TokenType::INC})) {
+            auto operand = std::make_unique<VarExprNode>();
+            operand->name = name;
+            auto node = std::make_unique<UnaryExprNode>();
+            node->op      = "++";
+            node->postfix = true;
+            node->operand = std::move(operand);
+            return node;
+        }
+        if (match({TokenType::DEC})) {
+            auto operand = std::make_unique<VarExprNode>();
+            operand->name = name;
+            auto node = std::make_unique<UnaryExprNode>();
+            node->op      = "--";
+            node->postfix = true;
+            node->operand = std::move(operand);
+            return node;
+        }
+
         auto node = std::make_unique<VarExprNode>();
         node->name = name;
         return node;
@@ -744,15 +854,11 @@ std::unique_ptr<ExprNode> Parser::parsePrimary() {
         return group;
     }
     if (matchValue({"-"})) {
-        auto right  = parsePrimary();
-        auto left   = std::make_unique<LiteralExprNode>();
-        left->value = "0";
-        auto bin = std::make_unique<BinaryExprNode>();
-        bin->left    = std::move(left);
-        bin->opType  = TokenType::MINUS;
-        bin->opValue = "-";
-        bin->right   = std::move(right);
-        return bin;
+        auto operand = parsePrimary();
+        auto node = std::make_unique<UnaryExprNode>();
+        node->op      = "-";
+        node->operand = std::move(operand);
+        return node;
     }
 
     throw std::runtime_error("Expected expression.");
@@ -784,7 +890,8 @@ bool Parser::matchValue(std::initializer_list<std::string> values) {
 
 bool Parser::matchPrimitiveType() {
     return match({
-        TokenType::TYPE_I8,  TokenType::TYPE_U8,  TokenType::TYPE_I16,
+        TokenType::TYPE_I8,  TokenType::TYPE_U8,
+        TokenType::TYPE_I16, TokenType::TYPE_U16,
         TokenType::TYPE_I,   TokenType::TYPE_I32,
         TokenType::TYPE_U,   TokenType::TYPE_U32,
         TokenType::TYPE_I64, TokenType::TYPE_U64,
