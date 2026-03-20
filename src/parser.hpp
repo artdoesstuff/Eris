@@ -1,6 +1,7 @@
 #pragma once
 
 #include "lexer.hpp"
+#include "stdlib.hpp"
 #include <memory>
 #include <vector>
 #include <string>
@@ -25,7 +26,7 @@ struct LiteralExprNode : public ExprNode {
 };
 
 struct VarExprNode : public ExprNode {
-    std::string name;   // may already contain "::" separators for enum access
+    std::string name;
     std::string toCPP() const override { return name; }
 };
 
@@ -37,7 +38,11 @@ struct GroupingExprNode : public ExprNode {
 struct UnaryExprNode : public ExprNode {
     std::string op;
     std::unique_ptr<ExprNode> operand;
+    bool postfix = false;
     std::string toCPP() const override {
+        if (postfix)              return operand->toCPP() + op;
+        if (op == "++" || op == "--") return op + operand->toCPP();
+        if (op == "-")            return "-(" + operand->toCPP() + ")";
         return op + "(" + operand->toCPP() + ")";
     }
 };
@@ -54,48 +59,60 @@ struct CallExprNode : public ExprNode {
     std::string callee;
     std::vector<std::unique_ptr<ExprNode>> arguments;
     std::string toCPP() const override {
-        // String / utility built-ins
-        // len(s)           -> (int32_t)(s).length()
         if (callee == "len" && arguments.size() == 1)
             return "((int32_t)(" + arguments[0]->toCPP() + ").length())";
-        // fmt(x)           -> std::to_string(x)
         if (callee == "fmt" && arguments.size() == 1)
             return "std::to_string(" + arguments[0]->toCPP() + ")";
-        // substr(s, i, n)  -> (s).substr(i, n)
         if (callee == "substr" && arguments.size() == 3)
             return "(" + arguments[0]->toCPP() + ").substr("
                  + arguments[1]->toCPP() + ", " + arguments[2]->toCPP() + ")";
-        // find(s, needle)  -> (int32_t)(s).find(needle)
         if (callee == "find" && arguments.size() == 2)
             return "((int32_t)(" + arguments[0]->toCPP() + ").find("
                  + arguments[1]->toCPP() + "))";
-        // num(s)           -> std::stoi(s)
-        if (callee == "num" && arguments.size() == 1)
-            return "std::stoi(" + arguments[0]->toCPP() + ")";
-        // numf(s)          -> std::stof(s)
-        if (callee == "numf" && arguments.size() == 1)
-            return "std::stof(" + arguments[0]->toCPP() + ")";
-        // numd(s)          -> std::stod(s)
-        if (callee == "numd" && arguments.size() == 1)
-            return "std::stod(" + arguments[0]->toCPP() + ")";
-        // chr(n)           -> (char)(n)
-        if (callee == "chr" && arguments.size() == 1)
+        if (callee == "num"  && arguments.size() == 1) return "std::stoi(" + arguments[0]->toCPP() + ")";
+        if (callee == "numf" && arguments.size() == 1) return "std::stof(" + arguments[0]->toCPP() + ")";
+        if (callee == "numd" && arguments.size() == 1) return "std::stod(" + arguments[0]->toCPP() + ")";
+        if (callee == "chr"  && arguments.size() == 1)
             return "std::string(1, (char)(" + arguments[0]->toCPP() + "))";
-        // ord(s)           -> (int32_t)(s)[0]
-        if (callee == "ord" && arguments.size() == 1)
+        if (callee == "ord"  && arguments.size() == 1)
             return "((int32_t)(" + arguments[0]->toCPP() + ")[0])";
-        // arr_size(a)  -> (int32_t)(a).size()
-        if (callee == "arr_size" && arguments.size() == 1)
-            return "((int32_t)(" + arguments[0]->toCPP() + ").size())";
-        // arr_empty(a) -> (a).empty()
-        if (callee == "arr_empty" && arguments.size() == 1)
-            return "((bool)(" + arguments[0]->toCPP() + ").empty())";
-        // arr_back(a)  -> (a).back()
-        if (callee == "arr_back" && arguments.size() == 1)
-            return "(" + arguments[0]->toCPP() + ").back()";
-        // arr_front(a) -> (a).front()
-        if (callee == "arr_front" && arguments.size() == 1)
-            return "(" + arguments[0]->toCPP() + ").front()";
+
+        if (callee == "arr_push" && arguments.size() == 2)
+            return "(" + arguments[0]->toCPP() + ").push_back(" + arguments[1]->toCPP() + ")";
+        if (callee == "arr_pop" && arguments.size() == 1)
+            return "(" + arguments[0]->toCPP() + ").pop_back()";
+        if (callee == "arr_clear" && arguments.size() == 1)
+            return "(" + arguments[0]->toCPP() + ").clear()";
+        if (callee == "arr_resize" && arguments.size() == 2)
+            return "(" + arguments[0]->toCPP() + ").resize(" + arguments[1]->toCPP() + ")";
+        if (callee == "arr_reserve" && arguments.size() == 2)
+            return "(" + arguments[0]->toCPP() + ").reserve(" + arguments[1]->toCPP() + ")";
+        if (callee == "arr_insert" && arguments.size() == 3) {
+            std::string a = arguments[0]->toCPP();
+            return "(" + a + ").insert((" + a + ").begin() + (" + arguments[1]->toCPP() + "), " + arguments[2]->toCPP() + ")";
+        }
+        if (callee == "arr_remove" && arguments.size() == 2) {
+            std::string a = arguments[0]->toCPP();
+            return "(" + a + ").erase((" + a + ").begin() + (" + arguments[1]->toCPP() + "))";
+        }
+        if (callee == "arr_fill" && arguments.size() == 3)
+            return "(" + arguments[0]->toCPP() + ").assign(" + arguments[1]->toCPP() + ", " + arguments[2]->toCPP() + ")";
+        if (callee == "arr_sort" && arguments.size() == 1) {
+            std::string a = arguments[0]->toCPP();
+            return "std::sort((" + a + ").begin(), (" + a + ").end())";
+        }
+        if (callee == "arr_rev" && arguments.size() == 1) {
+            std::string a = arguments[0]->toCPP();
+            return "std::reverse((" + a + ").begin(), (" + a + ").end())";
+        }
+        if (callee == "arr_contains" && arguments.size() == 2) {
+            std::string a = arguments[0]->toCPP();
+            return "(std::find((" + a + ").begin(), (" + a + ").end(), " + arguments[1]->toCPP() + ") != (" + a + ").end())";
+        }
+        if (callee == "arr_size"  && arguments.size() == 1) return "((int32_t)(" + arguments[0]->toCPP() + ").size())";
+        if (callee == "arr_empty" && arguments.size() == 1) return "((bool)("    + arguments[0]->toCPP() + ").empty())";
+        if (callee == "arr_back"  && arguments.size() == 1) return "("           + arguments[0]->toCPP() + ").back()";
+        if (callee == "arr_front" && arguments.size() == 1) return "("           + arguments[0]->toCPP() + ").front()";
 
         std::string cpp = callee + "(";
         for (size_t i = 0; i < arguments.size(); ++i) {
@@ -117,7 +134,6 @@ struct BinaryExprNode : public ExprNode {
             return "((int32_t)fmod(" + left->toCPP() + ", " + right->toCPP() + "))";
 
         std::string opStr = opValue;
-
         switch (opType) {
             case TokenType::EQ:   opStr = "=="; break;
             case TokenType::NEQ:  opStr = "!="; break;
@@ -127,7 +143,6 @@ struct BinaryExprNode : public ExprNode {
             case TokenType::GT:   opStr = ">";  break;
             case TokenType::LTE:  opStr = "<="; break;
             case TokenType::GTE:  opStr = ">="; break;
-            // Bitwise
             case TokenType::BND:  opStr = "&";  break;
             case TokenType::BOR:  opStr = "|";  break;
             case TokenType::BXOR: opStr = "^";  break;
@@ -135,7 +150,6 @@ struct BinaryExprNode : public ExprNode {
             case TokenType::SHR:  opStr = ">>"; break;
             default: break;
         }
-
         return left->toCPP() + " " + opStr + " " + right->toCPP();
     }
 };
@@ -155,10 +169,11 @@ struct VarDeclNode : public ASTNode {
 
 struct AssignNode : public ASTNode {
     std::string identifier;
+    std::string op = "=";
     std::unique_ptr<ExprNode> expression;
     std::string toCPP() const override {
         if (!expression) return identifier + ";\n";
-        return identifier + " = " + expression->toCPP() + ";\n";
+        return identifier + " " + op + " " + expression->toCPP() + ";\n";
     }
 };
 
@@ -169,13 +184,8 @@ struct ReturnNode : public ASTNode {
     }
 };
 
-struct BreakNode : public ASTNode {
-    std::string toCPP() const override { return "break;\n"; }
-};
-
-struct ContinueNode : public ASTNode {
-    std::string toCPP() const override { return "continue;\n"; }
-};
+struct BreakNode    : public ASTNode { std::string toCPP() const override { return "break;\n"; } };
+struct ContinueNode : public ASTNode { std::string toCPP() const override { return "continue;\n"; } };
 
 struct RawBlockNode : public ASTNode {
     std::string content;
@@ -196,20 +206,19 @@ struct FnDeclNode : public ASTNode {
     TokenType   returnType;
     std::string returnCustomType;
     bool        isReturnCustom = false;
-    std::vector<FnParam>                    params;
-    std::vector<std::unique_ptr<ASTNode>>   body;
+    std::vector<FnParam>                  params;
+    std::vector<std::unique_ptr<ASTNode>> body;
     bool isReturnArray = false;
 
-    static std::string typeToString(TokenType t,
-                                    bool arr        = false,
-                                    bool isCustom   = false,
-                                    std::string customName = "") {
+    static std::string typeToString(TokenType t, bool arr = false,
+                                    bool isCustom = false, std::string customName = "") {
         if (isCustom) return arr ? "std::vector<" + customName + ">" : customName;
         std::string cppType;
         switch (t) {
             case TokenType::TYPE_I8:  cppType = "int8_t";      break;
             case TokenType::TYPE_U8:  cppType = "uint8_t";     break;
             case TokenType::TYPE_I16: cppType = "int16_t";     break;
+            case TokenType::TYPE_U16: cppType = "uint16_t";     break;
             case TokenType::TYPE_I:
             case TokenType::TYPE_I32: cppType = "int32_t";     break;
             case TokenType::TYPE_U:
@@ -265,23 +274,16 @@ struct StructDeclNode : public ASTNode {
         for (auto& f : fields) {
             std::string typeStr;
             if (f.isCustom) {
-                if (f.isArray) {
-                    typeStr = f.arraySize.empty()
-                        ? "std::vector<" + f.customTypeName + ">"
-                        : f.customTypeName;
-                } else {
-                    typeStr = f.customTypeName;
-                }
+                typeStr = (f.isArray && f.arraySize.empty())
+                    ? "std::vector<" + f.customTypeName + ">"
+                    : f.customTypeName;
             } else {
                 typeStr = FnDeclNode::typeToString(f.type, f.isArray && f.arraySize.empty());
             }
-
-            if (f.isArray && !f.arraySize.empty()) {
-                // Fixed-size: emit as C array  type name[size];
+            if (f.isArray && !f.arraySize.empty())
                 cpp += "    " + typeStr + " " + f.name + "[" + f.arraySize + "];\n";
-            } else {
+            else
                 cpp += "    " + typeStr + " " + f.name + ";\n";
-            }
         }
         return cpp + "};\n";
     }
@@ -290,7 +292,7 @@ struct StructDeclNode : public ASTNode {
 struct EnumValue {
     std::string name;
     bool        hasValue = false;
-    std::string value;   // explicit value if set
+    std::string value;
 };
 
 struct EnumDeclNode : public ASTNode {
@@ -366,9 +368,9 @@ struct LpNode : public ASTNode {
 };
 
 struct FlpNode : public ASTNode {
-    std::string              init;
+    std::string               init;
     std::unique_ptr<ExprNode> condition;
-    std::string              increment;
+    std::string               increment;
     std::vector<std::unique_ptr<ASTNode>> body;
     std::string toCPP() const override {
         std::string cpp = "for (" + init + "; " + condition->toCPP() + "; " + increment + ") {\n";
@@ -393,14 +395,12 @@ struct MatchNode : public ASTNode {
             std::string v = c.value->toCPP();
             if (!v.empty() && v[0] == '"') { stringMatch = true; break; }
         }
-
         if (stringMatch) {
-            std::string subj = subject->toCPP();
-            std::string cpp;
+            std::string subj = subject->toCPP(), cpp;
             bool first = true;
             for (auto& c : cases) {
-                if (first) { cpp += "if (";       first = false; }
-                else         cpp += " else if (";
+                cpp += first ? "if (" : " else if (";
+                first = false;
                 cpp += subj + " == " + c.value->toCPP() + ") {\n";
                 for (auto& s : c.body) cpp += "    " + s->toCPP();
                 cpp += "}";
@@ -412,7 +412,6 @@ struct MatchNode : public ASTNode {
             }
             return cpp + "\n";
         }
-
         std::string cpp = "switch (" + subject->toCPP() + ") {\n";
         for (auto& c : cases) {
             cpp += "    case " + c.value->toCPP() + ": {\n";
@@ -433,28 +432,16 @@ struct ProgramNode : public ASTNode {
     std::vector<std::unique_ptr<ASTNode>> mainBlock;
 
     std::string toCPP() const override {
-        std::string output =
-            "#include <iostream>\n"
-            "#include <string>\n"
-            "#include <cstdint>\n"
-            "#include <vector>\n"
-            "#include <cmath>\n"
-            "#include <algorithm>\n"
-            "#include <functional>\n"
-            "#include <cstdlib>\n"
-            "\n";
+        std::string output = getBuiltinPreamble();
 
         for (auto& g : globals)
             if (dynamic_cast<RawBlockNode*>(g.get())) output += g->toCPP() + "\n";
-
         for (auto& g : globals)
             if (dynamic_cast<EnumDeclNode*>(g.get())) output += g->toCPP() + "\n";
-
         for (auto& g : globals)
             if (auto* vd = dynamic_cast<VarDeclNode*>(g.get()))
                 if (vd->isConst) output += g->toCPP();
         output += "\n";
-
         for (auto& g : globals)
             if (dynamic_cast<StructDeclNode*>(g.get())) output += g->toCPP() + "\n";
 
@@ -466,10 +453,8 @@ struct ProgramNode : public ASTNode {
                     : FnDeclNode::typeToString(fn->returnType, fn->isReturnArray);
                 output += retStr + " " + fn->name + "(";
                 for (size_t i = 0; i < fn->params.size(); ++i) {
-                    output += FnDeclNode::typeToString(fn->params[i].type,
-                                                       fn->params[i].isArray,
-                                                       fn->params[i].isCustom,
-                                                       fn->params[i].customTypeName)
+                    output += FnDeclNode::typeToString(fn->params[i].type, fn->params[i].isArray,
+                                                       fn->params[i].isCustom, fn->params[i].customTypeName)
                            + (fn->params[i].isReference ? "&" : "")
                            + " " + fn->params[i].name
                            + (i < fn->params.size() - 1 ? ", " : "");
@@ -536,13 +521,12 @@ private:
     std::unique_ptr<ExprNode> parseFactor();
     std::unique_ptr<ExprNode> parsePrimary();
 
-    // ---- Token helpers ----
     bool  isAtEnd()    const;
     Token peek()       const;
     Token previous()   const;
-    bool  check(TokenType type)           const;
-    bool  checkNext(TokenType type)       const;
-    bool  checkValue(const std::string&)  const;
+    bool  check(TokenType type)          const;
+    bool  checkNext(TokenType type)      const;
+    bool  checkValue(const std::string&) const;
     bool  match(std::initializer_list<TokenType>);
     bool  matchValue(std::initializer_list<std::string>);
     bool  matchPrimitiveType();

@@ -3,119 +3,51 @@
 #include <string>
 #include <vector>
 #include <unordered_map>
-#include <stdexcept>
 #include <iostream>
 
 enum class TokenType {
-    // Integer ty[es
-    TYPE_I8,        // i8   -> int8_t
-    TYPE_U8,        // u8   -> uint8_t
-    TYPE_I16,       // i16  -> int16_t
-    TYPE_I,         // i    -> int32_t
-    TYPE_I32,       // i32  -> int32_t
-    TYPE_U,         // u    -> uint32_t
-    TYPE_U32,       // u32  -> uint32_t
-    TYPE_I64,       // i64  -> int64_t
-    TYPE_U64,       // u64  -> uint64_t
-    TYPE_L,         // l    -> long
-    TYPE_LL,        // ll   -> long long
+    TYPE_I8, TYPE_U8,
+    TYPE_I16, TYPE_U16,
+    TYPE_I,  TYPE_I32,
+    TYPE_U,  TYPE_U32,
+    TYPE_I64, TYPE_U64,
+    TYPE_L, TYPE_LL,
+    TYPE_F, TYPE_D, TYPE_LD,
+    TYPE_S, TYPE_STR, TYPE_B, TYPE_V,
 
-    // Float types
-    TYPE_F,         // f    -> float
-    TYPE_D,         // d    -> double
-    TYPE_LD,        // ld   -> long double
+    TRUE, FALSE, NIL,
 
-    // Other types
-    TYPE_S,         // s    -> std::string
-    TYPE_STR,       // str  -> struct
-    TYPE_B,         // b    -> bool
-    TYPE_V,         // v    -> void
+    EQ, NEQ, LT, GT, LTE, GTE,
+    AND, OR, NOT,
+    BND, BOR, BXOR, BNOT, SHL, SHR,
 
-    // Boolean literals
-    TRUE,
-    FALSE,
+    LP, FLP,
 
-    // Comparison operators
-    EQ,             // eq  / ==
-    NEQ,            // neq / !=
-    LT,             // lt  / <
-    GT,             // gt  / >
-    LTE,            // lte / <=
-    GTE,            // gte / >=
+    PLUS, MINUS, STAR, SLASH, MODULO, ASSIGN,
 
-    // Logical operators
-    AND,            // and / &&
-    OR,             // or  / ||
-    NOT,            // not / !
+    PLUS_ASSIGN, MINUS_ASSIGN, STAR_ASSIGN, SLASH_ASSIGN, MODULO_ASSIGN,
+    AND_ASSIGN, OR_ASSIGN, XOR_ASSIGN, SHL_ASSIGN, SHR_ASSIGN,
 
-    // Bitwise operators
-    BND,            // bnd  -> &
-    BOR,            // bor  -> |
-    BXOR,           // bxor -> ^
-    BNOT,           // bnot -> ~  (unary)
-    SHL,            // shl  -> <<
-    SHR,            // shr  -> >>
+    INC, DEC,
 
-    // Loop keywords
-    LP,             // lp  -> while
-    FLP,            // flp -> for
+    SEMICOLON, LBRACE, RBRACE, COMMA, DOT,
+    LPAREN, RPAREN, AMPERSAND, LBRACKET, RBRACKET,
 
-    // Arithmetic operators
-    PLUS,           // +
-    MINUS,          // -
-    STAR,           // *
-    SLASH,          // /
-    MODULO,         // %
-    ASSIGN,         // =
+    FN, RET, CHK, EL, ADD,
+    CONST, EN, MATCH, CASE, BRK, CNT, CAST, RAW,
 
-    // Delimiters
-    SEMICOLON,      // ;
-    LBRACE,         // {
-    RBRACE,         // }
-    COMMA,          // ,
-    DOT,            // .
-    LPAREN,         // (
-    RPAREN,         // )
-    AMPERSAND,      // &
-    LBRACKET,       // [
-    RBRACKET,       // ]
+    IDENTIFIER, NUMBER, STRING_LITERAL, RAW_BLOCK,
 
-    // Declaration keywords
-    FN,             // fn       -> function
-    RET,            // ret      -> return
-    CHK,            // chk      -> if
-    EL,             // el       -> else
-    ADD,            // add      -> file include
-    NIL,            // nil      -> nullptr
-    CONST,          // const    -> constexpr
-    EN,             // en       -> enum class
-    MATCH,          // match    -> switch
-    CASE,           // case
-    BRK,            // brk      -> break
-    CNT,            // cnt      -> continue
-    CAST,           // cast     -> explicit type cast
-    RAW,            // raw      -> verbatim C++ block
+    IN, OUT,
 
-    // Literals & Identifiers
-    IDENTIFIER,
-    NUMBER,
-    STRING_LITERAL,
-    RAW_BLOCK,      // content between raw { ... }
-
-    // I/O
-    IN,             // in  -> std::cin >>
-    OUT,            // out -> std::cout <<
-
-    // Control
-    EOF_TOKEN,
-    ERROR_TOKEN
+    EOF_TOKEN, ERROR_TOKEN
 };
 
 struct Token {
-    TokenType type;
+    TokenType   type;
     std::string value;
-    int line;
-    int column;
+    int         line;
+    int         column;
 };
 
 class Lexer {
@@ -125,9 +57,9 @@ public:
 
 private:
     std::string src;
-    size_t pos;
-    int line;
-    int column;
+    size_t      pos;
+    int         line;
+    int         column;
     std::vector<Token> tokens;
     bool hadError = false;
 

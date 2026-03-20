@@ -105,7 +105,7 @@ int main(int argc, char* argv[]) {
     std::string linkFlags = extractLinkFlags(generatedCpp);
 
     std::string compileCmd =
-        cxx + " -std=c++26 -O2 -Wall -Wno-unused-variable "
+        cxx + " -std=c++26 -O2 -Wall -Wno-unused-variable -Wno-unused-function "
         + tempCpp + " -o " + outputBinary
         + linkFlags
         + " 2>&1";
