@@ -9,13 +9,13 @@ DeLang is a compiled language that transpiles to C++26. It is designed to be ter
 ### 1 — Build the compiler
 
 ```bash
-g++ -std=c++26 -O2 lexer.cpp parser.cpp main.cpp -o delang
+g++ -std=c++26 -O2 -Wall -Wno-unused-variable -Wno-unused-function main.cpp lexer.cpp parser.cpp stdlib.cpp -o delang
 ```
 
 or
 
 ```bash
-clang++ -std=c++26 -02 lexer.cpp parser.cpp main.cpp -o delang
+clang++ -std=c++26 -O2 -Wall -Wno-unused-variable -Wno-unused-function main.cpp lexer.cpp parser.cpp stdlib.cpp -o delang
 ```
 
 ### 2 — Write a program
