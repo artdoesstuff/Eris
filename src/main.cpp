@@ -22,23 +22,26 @@ static std::string findCompiler() {
 //    // @delang_link m
 // ============================================================
 
+static std::string trimRight(std::string s) {
+    while (!s.empty() && (s.back()==' '||s.back()=='\t'||s.back()=='\r'||s.back()=='\n'))
+        s.pop_back();
+    return s;
+}
+
 static std::string extractLinkFlags(const std::string& cpp) {
     std::string flags;
     std::istringstream ss(cpp);
     std::string line;
     while (std::getline(ss, line)) {
-        const std::string pragma = "// @delang_link ";
-        size_t pos = line.find(pragma);
+        size_t pos = line.find("// @delang_link ");
         if (pos != std::string::npos) {
-            std::string lib = line.substr(pos + pragma.size());
-            // Trim trailing whitespace / CR
-            while (!lib.empty() && (lib.back() == ' '  ||
-                                    lib.back() == '\t' ||
-                                    lib.back() == '\r' ||
-                                    lib.back() == '\n'))
-                lib.pop_back();
-            if (!lib.empty())
-                flags += " -l" + lib;
+            std::string lib = trimRight(line.substr(pos + 16));
+            if (!lib.empty()) flags += " -l" + lib;
+        }
+        pos = line.find("// @delang_cflag ");
+        if (pos != std::string::npos) {
+            std::string flag = trimRight(line.substr(pos + 17));
+            if (!flag.empty()) flags += " " + flag;
         }
     }
     return flags;
@@ -46,9 +49,10 @@ static std::string extractLinkFlags(const std::string& cpp) {
 
 int main(int argc, char* argv[]) {
     if (argc < 2) {
-        std::cerr << "Usage: delang <file.de> [--emit] [-o <output>]\n"
-                  << "  --emit    Print generated C++ to stdout (no compile)\n"
-                  << "  -o <n>    Set output binary name (default: de_run)\n";
+        std::cerr << "Usage: delang <file.de> [--emit] [--windows] [-o <output>]\n"
+                  << "  --emit      Print generated C++ to stdout (no compile)\n"
+                  << "  --windows   Target Windows (uses gwlib instead of glib)\n"
+                  << "  -o <n>      Set output binary name (default: de_run)\n";
         return 1;
     }
 
@@ -56,9 +60,12 @@ int main(int argc, char* argv[]) {
     std::string outputBinary = "de_run";
     bool        emitOnly     = false;
 
+    bool targetWindows = false;
+
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
         if      (arg == "--emit")           { emitOnly = true; }
+        else if (arg == "--windows")        { targetWindows = true; }
         else if (arg == "-o" && i+1 < argc) { outputBinary = argv[++i]; }
         else                                { sourceFile = arg; }
     }
@@ -80,7 +87,7 @@ int main(int argc, char* argv[]) {
     Lexer lexer(source);
     auto  tokens = lexer.tokenize();
 
-    Parser parser(tokens);
+    Parser parser(tokens, nullptr, nullptr, targetWindows);
     auto   ast  = parser.parse();
 
     std::string generatedCpp = ast->toCPP();

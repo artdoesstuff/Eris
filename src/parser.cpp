@@ -41,13 +41,34 @@ std::string VarDeclNode::toCPP() const {
 }
 
 Parser::Parser(std::vector<Token> tokens, std::set<std::string>* included,
-               std::map<std::string, std::set<std::string>>* feMap)
+               std::map<std::string, std::set<std::string>>* feMap, bool targetWindows)
     : tokens(std::move(tokens)),
       includedFiles(included ? included : &localIncluded),
-      fileEnums(feMap ? feMap : &localFileEnums) {}
+      fileEnums(feMap ? feMap : &localFileEnums),
+      targetWindows(targetWindows) {}
 
 std::unique_ptr<ProgramNode> Parser::parse() {
     auto program = std::make_unique<ProgramNode>();
+
+    // Inject built-in game libraries (window, draw, font, input,
+    // audio, noise, tween, tilemap) before the user's program.
+    // Uses the same sub-parser path as 'add', so enums, consts and
+    // functions all land in program->globals exactly as if the user
+    // had written 'add "window.de"; add "draw.de"; ...'
+    if (!includedFiles->count("__glib__")) {
+        includedFiles->insert("__glib__");
+        std::string glibSrc = targetWindows ? getBuiltinGWLibSource() : getBuiltinGLibSource();
+        Lexer glibLexer(glibSrc);
+        auto  glibTokens = glibLexer.tokenize();
+        Parser glibParser(glibTokens, includedFiles, fileEnums, targetWindows);
+        auto  glibAST = glibParser.parse();
+        for (auto& e : glibParser.knownEnums) {
+            (*fileEnums)["__glib__"].insert(e);
+            knownEnums.insert(e);
+        }
+        for (auto& g : glibAST->globals)
+            program->globals.push_back(std::move(g));
+    }
 
     while (!isAtEnd() && peek().type != TokenType::EOF_TOKEN) {
         if (match({TokenType::ADD})) {
@@ -69,7 +90,7 @@ std::unique_ptr<ProgramNode> Parser::parse() {
 
             Lexer libLexer(source);
             auto  libTokens = libLexer.tokenize();
-            Parser libParser(libTokens, includedFiles, fileEnums);
+            Parser libParser(libTokens, includedFiles, fileEnums, targetWindows);
             auto  libAST = libParser.parse();
 
             for (auto& e : libParser.knownEnums) (*fileEnums)[filePath].insert(e);
