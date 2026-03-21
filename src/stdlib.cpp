@@ -786,5 +786,117 @@ std::string getBuiltinPreamble() {
             return file_write(dst, content);
         }
 
+
+        // ============================================================
+        //  save  —  key/value game save data
+        // ============================================================
+
+        #include <unordered_map>
+
+        static std::unordered_map<std::string, std::pair<char, std::string>> de_save;
+
+        static std::string de_save_trim(const std::string& str) {
+            size_t a = str.find_first_not_of(" \t\r\n");
+            if (a == std::string::npos) return "";
+            size_t b = str.find_last_not_of(" \t\r\n");
+            return str.substr(a, b - a + 1);
+        }
+
+        static void de_save_set_i(const std::string& key, int32_t val) {
+            de_save[key] = {'i', std::to_string(val)};
+        }
+        static void de_save_set_f(const std::string& key, float val) {
+            char buf[64]; snprintf(buf, sizeof(buf), "%.10g", (double)val);
+            de_save[key] = {'f', std::string(buf)};
+        }
+        static void de_save_set_s(const std::string& key, const std::string& val) {
+            std::string esc;
+            for (char c : val) {
+                if      (c == '\n') esc += "\\n";
+                else if (c == '\\') esc += "\\\\";
+                else                esc += c;
+            }
+            de_save[key] = {'s', esc};
+        }
+
+        static int32_t de_save_get_i(const std::string& key, int32_t def) {
+            auto it = de_save.find(key);
+            if (it == de_save.end() || it->second.first != 'i') return def;
+            try { return std::stoi(it->second.second); } catch (...) { return def; }
+        }
+        static float de_save_get_f(const std::string& key, float def) {
+            auto it = de_save.find(key);
+            if (it == de_save.end() || it->second.first != 'f') return def;
+            try { return std::stof(it->second.second); } catch (...) { return def; }
+        }
+        static std::string de_save_get_s(const std::string& key, const std::string& def) {
+            auto it = de_save.find(key);
+            if (it == de_save.end() || it->second.first != 's') return def;
+            std::string out;
+            const std::string& esc = it->second.second;
+            for (size_t i = 0; i < esc.size(); i++) {
+                if (esc[i] == '\\' && i+1 < esc.size()) {
+                    if      (esc[i+1] == 'n')  { out += '\n'; i++; }
+                    else if (esc[i+1] == '\\') { out += '\\'; i++; }
+                    else    out += esc[i];
+                } else {
+                    out += esc[i];
+                }
+            }
+            return out;
+        }
+
+        static bool de_save_has(const std::string& key)    { return de_save.find(key) != de_save.end(); }
+        static void de_save_remove(const std::string& key) { de_save.erase(key); }
+        static void de_save_clear()                        { de_save.clear(); }
+        static int32_t de_save_count()                     { return (int32_t)de_save.size(); }
+
+        static bool de_save_write(const std::string& path) {
+            std::string tmp = path + ".tmp";
+            FILE* f = fopen(tmp.c_str(), "w");
+            if (!f) return false;
+            for (auto& kv : de_save) {
+                int written = fprintf(f, "%c:%s=%s\n",
+                                      kv.second.first,
+                                      kv.first.c_str(),
+                                      kv.second.second.c_str());
+                if (written < 0) { fclose(f); remove(tmp.c_str()); return false; }
+            }
+            if (fclose(f) != 0) { remove(tmp.c_str()); return false; }
+            return rename(tmp.c_str(), path.c_str()) == 0;
+        }
+
+        static bool de_save_read(const std::string& path) {
+            std::ifstream f(path);
+            if (!f.is_open()) return false;
+            std::string line;
+            while (std::getline(f, line)) {
+                line = de_save_trim(line);
+                if (line.empty() || line[0] == '#') continue;
+                if (line.size() < 4 || line[1] != ':') continue;
+                char type = line[0];
+                size_t eq = line.find('=', 2);
+                if (eq == std::string::npos) continue;
+                std::string key = line.substr(2, eq - 2);
+                std::string val = line.substr(eq + 1);
+                if (key.empty()) continue;
+                de_save[key] = {type, val};
+            }
+            return !f.bad();
+        }
+
+        // DeLang-callable wrappers
+        static void        save_set_i(std::string key, int32_t val)            { de_save_set_i(key, val); }
+        static void        save_set_f(std::string key, float val)              { de_save_set_f(key, val); }
+        static void        save_set_s(std::string key, std::string val)        { de_save_set_s(key, val); }
+        static int32_t     save_get_i(std::string key, int32_t def)            { return de_save_get_i(key, def); }
+        static float       save_get_f(std::string key, float def)              { return de_save_get_f(key, def); }
+        static std::string save_get_s(std::string key, std::string def)        { return de_save_get_s(key, def); }
+        static bool        save_has(std::string key)                           { return de_save_has(key); }
+        static void        save_remove(std::string key)                        { de_save_remove(key); }
+        static void        save_clear()                                        { de_save_clear(); }
+        static bool        save_write(std::string path)                        { return de_save_write(path); }
+        static bool        save_read(std::string path)                         { return de_save_read(path); }
+        static int32_t     save_count()                                        { return de_save_count(); }
     )DELANG_STDLIB";
 }

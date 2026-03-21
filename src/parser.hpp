@@ -2,6 +2,8 @@
 
 #include "lexer.hpp"
 #include "stdlib.hpp"
+#include "glib.hpp"
+#include "gwlib.hpp"
 #include <memory>
 #include <vector>
 #include <string>
@@ -481,13 +483,15 @@ struct ProgramNode : public ASTNode {
 class Parser {
 public:
     explicit Parser(std::vector<Token> tokens, std::set<std::string>* included = nullptr,
-                    std::map<std::string, std::set<std::string>>* feMap = nullptr);
+                    std::map<std::string, std::set<std::string>>* feMap = nullptr,
+                    bool targetWindows = false);
     std::unique_ptr<ProgramNode> parse();
 
 private:
     std::vector<Token> tokens;
-    size_t current  = 0;
-    bool   hadError = false;
+    size_t current       = 0;
+    bool   hadError      = false;
+    bool   targetWindows = false;
 
     std::set<std::string>  localIncluded;
     std::set<std::string>* includedFiles;
