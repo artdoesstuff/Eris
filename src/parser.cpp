@@ -43,9 +43,9 @@ std::string VarDeclNode::toCPP() const {
 Parser::Parser(std::vector<Token> tokens, std::set<std::string>* included,
                std::map<std::string, std::set<std::string>>* feMap, bool targetWindows)
     : tokens(std::move(tokens)),
+      targetWindows(targetWindows),
       includedFiles(included ? included : &localIncluded),
-      fileEnums(feMap ? feMap : &localFileEnums),
-      targetWindows(targetWindows) {}
+      fileEnums(feMap ? feMap : &localFileEnums) {}
 
 std::unique_ptr<ProgramNode> Parser::parse() {
     auto program = std::make_unique<ProgramNode>();
