@@ -13,7 +13,7 @@ clang++ -std=c++26 -O2 -Wall -Wno-unused-variable -Wno-unused-function main.cpp 
 ```
 
 ```bash
-g++ -std=c++17 -O2 -Wall -Wno-unused-variable -Wno-unused-function main.cpp lexer.cpp parser.cpp stdlib.cpp glib.cpp gwlib.cpp -o delang
+g++ -std=c++20 -O2 -Wall -Wno-unused-variable -Wno-unused-function main.cpp lexer.cpp parser.cpp stdlib.cpp glib.cpp gwlib.cpp -o delang
 ```
 
 FreeType is required for TTF font loading on Linux. On Ubuntu/Debian: `sudo apt install libfreetype6-dev`.
