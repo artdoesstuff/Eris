@@ -704,15 +704,12 @@ std::string getBuiltinGWLibSource() {
 
         // === font ===
         raw {
-            // @delang_cflag -I/mingw64/include/freetype2
-            // @delang_link freetype
+            // TTF font loading is not supported on Windows builds (no FreeType dependency).
+            // Use font_load_bmp() for custom fonts, or use the built-in 5x7 bitmap font.
             #include <cstdio>
             #include <cstring>
-            #include <cmath>
             #include <cstdint>
             #include <vector>
-            #include <ft2build.h>
-            #include FT_FREETYPE_H
 
             static int de_font_mode = 0;
 
@@ -798,95 +795,23 @@ std::string getBuiltinGWLibSource() {
                 return x+(de_bmp.glyph_w+1)*sc;
             }
 
-            struct DeTTFGlyph {
-                std::vector<uint8_t> bitmap;
-                int width=0,rows=0,bearing_x=0,bearing_y=0,advance=0;
-                bool valid=false;
-            };
-            static FT_Library  de_ft_lib=nullptr;
-            static FT_Face     de_ft_face=nullptr;
-            static DeTTFGlyph  de_ttf_glyphs[96];
-            static int         de_ttf_ascender=16,de_ttf_line_h=20,de_ttf_avg_adv=10;
-
-            static bool de_font_load_ttf_impl(const std::string& path,int size_px){
-                if(!de_ft_lib && FT_Init_FreeType(&de_ft_lib)!=0) return false;
-                if(de_ft_face){FT_Done_Face(de_ft_face);de_ft_face=nullptr;}
-                if(FT_New_Face(de_ft_lib,path.c_str(),0,&de_ft_face)!=0) return false;
-                if(FT_Set_Pixel_Sizes(de_ft_face,0,(FT_UInt)size_px)!=0){
-                    FT_Done_Face(de_ft_face);de_ft_face=nullptr;return false;
-                }
-                de_ttf_ascender=(int)(de_ft_face->size->metrics.ascender>>6);
-                de_ttf_line_h  =(int)(de_ft_face->size->metrics.height>>6);
-                if(de_ttf_line_h<=0) de_ttf_line_h=size_px+size_px/4;
-                int total_adv=0,adv_count=0;
-                for(int ch=32;ch<128;ch++){
-                    DeTTFGlyph& g=de_ttf_glyphs[ch-32];
-                    g.valid=false; g.bitmap.clear();
-                    FT_UInt gidx=FT_Get_Char_Index(de_ft_face,(FT_ULong)ch);
-                    if(FT_Load_Glyph(de_ft_face,gidx,FT_LOAD_RENDER)!=0) continue;
-                    FT_GlyphSlot slot=de_ft_face->glyph;
-                    g.width=slot->bitmap.width; g.rows=slot->bitmap.rows;
-                    g.bearing_x=slot->bitmap_left; g.bearing_y=slot->bitmap_top;
-                    g.advance=(int)(slot->advance.x>>6); g.valid=true;
-                    if(g.width>0&&g.rows>0){
-                        g.bitmap.resize((size_t)g.width*g.rows);
-                        memcpy(g.bitmap.data(),slot->bitmap.buffer,(size_t)g.width*g.rows);
-                    }
-                    total_adv+=g.advance; adv_count++;
-                }
-                de_ttf_avg_adv=adv_count>0?total_adv/adv_count:size_px/2;
-                de_font_mode=2;
-                return true;
-            }
-
-            static int32_t de_ttf_draw_char(int32_t pen_x,int32_t baseline_y,int32_t ch,int32_t sc,uint32_t col){
-                int idx=ch-32;
-                if(idx<0||idx>=96) return pen_x+de_ttf_avg_adv*sc;
-                const DeTTFGlyph& g=de_ttf_glyphs[idx];
-                if(!g.valid) return pen_x+g.advance*sc;
-                int dst_x=pen_x+g.bearing_x*sc, dst_y=baseline_y-g.bearing_y*sc;
-                for(int row=0;row<g.rows;row++){
-                    for(int col2=0;col2<g.width;col2++){
-                        uint8_t alpha=g.bitmap[(size_t)row*g.width+col2];
-                        if(alpha<32) continue;
-                        uint8_t fr=(uint8_t)(((col>>16)&0xFF)*alpha/255);
-                        uint8_t fg=(uint8_t)(((col>>8)&0xFF)*alpha/255);
-                        uint8_t fb=(uint8_t)((col&0xFF)*alpha/255);
-                        uint32_t blended=((uint32_t)fr<<16)|((uint32_t)fg<<8)|fb;
-                        int px=dst_x+col2*sc, py=dst_y+row*sc;
-                        if(sc<=1) de_win_set_pixel(px,py,blended);
-                        else for(int sy=0;sy<sc;sy++) for(int sx=0;sx<sc;sx++) de_win_set_pixel(px+sx,py+sy,blended);
-                    }
-                }
-                return pen_x+g.advance*sc;
-            }
-
             bool de_font_load_bmp_pub(const std::string& path,int glyph_w,int glyph_h){ return de_font_load_bmp(path,glyph_w,glyph_h); }
-            bool de_font_load_ttf_pub(const std::string& path,int size_px)             { return de_font_load_ttf_impl(path,size_px); }
-            void de_font_unload(){
-                if(de_ft_face){FT_Done_Face(de_ft_face);de_ft_face=nullptr;}
-                de_bmp.pixels.clear(); de_font_mode=0;
-            }
+            bool de_font_load_ttf_pub(const std::string&, int) { return false; }  // not supported on Windows
+            void de_font_unload(){ de_bmp.pixels.clear(); de_font_mode=0; }
             bool    de_font_is_loaded()   { return de_font_mode!=0; }
             int32_t de_font_draw_char(int32_t x,int32_t y,int32_t ch,int32_t sc,uint32_t col){
                 if(de_font_mode==1) return de_bmp_draw_char(x,y,ch,sc,col);
-                if(de_font_mode==2) return de_ttf_draw_char(x,y,ch,sc,col);
                 return x;
             }
             int32_t de_font_char_w(int32_t sc){
                 if(de_font_mode==1) return (de_bmp.glyph_w+1)*sc;
-                if(de_font_mode==2) return de_ttf_avg_adv*sc;
                 return 6*sc;
             }
             int32_t de_font_char_h(int32_t sc){
                 if(de_font_mode==1) return de_bmp.glyph_h*sc;
-                if(de_font_mode==2) return de_ttf_line_h*sc;
                 return 7*sc;
             }
-            int32_t de_font_ascender(int32_t sc){
-                if(de_font_mode==2) return de_ttf_ascender*sc;
-                return de_font_char_h(sc);
-            }
+            int32_t de_font_ascender(int32_t sc){ return de_font_char_h(sc); }
         }
 
         fn b font_load_bmp(s path, i glyph_w, i glyph_h) { ret de_font_load_bmp_pub(path, glyph_w, glyph_h); }

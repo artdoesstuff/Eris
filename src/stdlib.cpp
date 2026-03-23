@@ -630,11 +630,33 @@ std::string getBuiltinPreamble() {
 
         static double de_time_origin = -1.0;
 
+        #ifdef _WIN32
+        #include <windows.h>
+        static double de_now_sec() {
+            LARGE_INTEGER freq, cnt;
+            QueryPerformanceFrequency(&freq);
+            QueryPerformanceCounter(&cnt);
+            return (double)cnt.QuadPart / (double)freq.QuadPart;
+        }
+        static void de_sleep_sec(double sec) {
+            if (sec > 0.0) Sleep((DWORD)(sec * 1000.0));
+        }
+        #else
+        #include <time.h>
         static double de_now_sec() {
             struct timespec ts;
             clock_gettime(CLOCK_MONOTONIC, &ts);
             return (double)ts.tv_sec + (double)ts.tv_nsec * 1e-9;
         }
+        static void de_sleep_sec(double sec) {
+            if (sec > 0.0005) {
+                struct timespec ts;
+                ts.tv_sec  = (time_t)sec;
+                ts.tv_nsec = (long)((sec - (double)ts.tv_sec) * 1e9);
+                nanosleep(&ts, nullptr);
+            }
+        }
+        #endif
 
         static float de_time_ms() {
             if (de_time_origin < 0.0) de_time_origin = de_now_sec();
@@ -664,12 +686,7 @@ std::string getBuiltinPreamble() {
             double target_sec = 1.0 / (double)de_target_fps;
             double elapsed    = de_now_sec() - de_frame_start;
             double remaining  = target_sec - elapsed;
-            if (remaining > 0.0005) {
-                struct timespec ts;
-                ts.tv_sec  = (time_t)remaining;
-                ts.tv_nsec = (long)((remaining - (double)ts.tv_sec) * 1e9);
-                nanosleep(&ts, nullptr);
-            }
+            de_sleep_sec(remaining);
         }
 
         static int32_t de_rng_state = 12345;
@@ -898,5 +915,633 @@ std::string getBuiltinPreamble() {
         static bool        save_write(std::string path)                        { return de_save_write(path); }
         static bool        save_read(std::string path)                         { return de_save_read(path); }
         static int32_t     save_count()                                        { return de_save_count(); }
+
+        // ============================================================
+        //  calculus  —  parametric curves, polynomials, finite diffs,
+        //               numerical integration
+        // ============================================================
+
+        // ---- Quadratic Bézier (2D) ----
+        // bezier_q: point on curve, t in [0,1]. p0=start, p1=control, p2=end.
+        static Vec2 bezier_q(Vec2 p0, Vec2 p1, Vec2 p2, long double t) {
+            long double u=1.0L-t;
+            return v2(u*u*p0.x + 2.0L*u*t*p1.x + t*t*p2.x,
+                      u*u*p0.y + 2.0L*u*t*p1.y + t*t*p2.y);
+        }
+        // bezier_q_tan: tangent direction at t (not normalised)
+        static Vec2 bezier_q_tan(Vec2 p0, Vec2 p1, Vec2 p2, long double t) {
+            long double u=1.0L-t;
+            return v2(2.0L*(u*(p1.x-p0.x)+t*(p2.x-p1.x)),
+                      2.0L*(u*(p1.y-p0.y)+t*(p2.y-p1.y)));
+        }
+
+        // ---- Cubic Bézier (2D) ----
+        static Vec2 bezier_c(Vec2 p0, Vec2 p1, Vec2 p2, Vec2 p3, long double t) {
+            long double u=1.0L-t, u2=u*u, t2=t*t;
+            return v2(u2*u*p0.x + 3.0L*u2*t*p1.x + 3.0L*u*t2*p2.x + t2*t*p3.x,
+                      u2*u*p0.y + 3.0L*u2*t*p1.y + 3.0L*u*t2*p2.y + t2*t*p3.y);
+        }
+        static Vec2 bezier_c_tan(Vec2 p0, Vec2 p1, Vec2 p2, Vec2 p3, long double t) {
+            long double u=1.0L-t;
+            return v2(3.0L*(u*u*(p1.x-p0.x) + 2.0L*u*t*(p2.x-p1.x) + t*t*(p3.x-p2.x)),
+                      3.0L*(u*u*(p1.y-p0.y) + 2.0L*u*t*(p2.y-p1.y) + t*t*(p3.y-p2.y)));
+        }
+
+        // ---- Catmull-Rom spline (2D) ----
+        // Passes through p1 and p2. p0 and p3 are guides for tangent direction.
+        static Vec2 catmull_rom2(Vec2 p0, Vec2 p1, Vec2 p2, Vec2 p3, long double t) {
+            long double t2=t*t, t3=t2*t;
+            return v2(0.5L*( 2.0L*p1.x + (-p0.x+p2.x)*t + (2.0L*p0.x-5.0L*p1.x+4.0L*p2.x-p3.x)*t2 + (-p0.x+3.0L*p1.x-3.0L*p2.x+p3.x)*t3),
+                      0.5L*( 2.0L*p1.y + (-p0.y+p2.y)*t + (2.0L*p0.y-5.0L*p1.y+4.0L*p2.y-p3.y)*t2 + (-p0.y+3.0L*p1.y-3.0L*p2.y+p3.y)*t3));
+        }
+
+        // ---- Quadratic Bézier (3D) ----
+        static Vec3 bezier3_q(Vec3 p0, Vec3 p1, Vec3 p2, long double t) {
+            long double u=1.0L-t;
+            return v3(u*u*p0.x+2.0L*u*t*p1.x+t*t*p2.x,
+                      u*u*p0.y+2.0L*u*t*p1.y+t*t*p2.y,
+                      u*u*p0.z+2.0L*u*t*p1.z+t*t*p2.z);
+        }
+        static Vec3 bezier3_q_tan(Vec3 p0, Vec3 p1, Vec3 p2, long double t) {
+            long double u=1.0L-t;
+            return v3(2.0L*(u*(p1.x-p0.x)+t*(p2.x-p1.x)),
+                      2.0L*(u*(p1.y-p0.y)+t*(p2.y-p1.y)),
+                      2.0L*(u*(p1.z-p0.z)+t*(p2.z-p1.z)));
+        }
+
+        // ---- Cubic Bézier (3D) ----
+        static Vec3 bezier3_c(Vec3 p0, Vec3 p1, Vec3 p2, Vec3 p3, long double t) {
+            long double u=1.0L-t, u2=u*u, t2=t*t;
+            return v3(u2*u*p0.x+3.0L*u2*t*p1.x+3.0L*u*t2*p2.x+t2*t*p3.x,
+                      u2*u*p0.y+3.0L*u2*t*p1.y+3.0L*u*t2*p2.y+t2*t*p3.y,
+                      u2*u*p0.z+3.0L*u2*t*p1.z+3.0L*u*t2*p2.z+t2*t*p3.z);
+        }
+        static Vec3 bezier3_c_tan(Vec3 p0, Vec3 p1, Vec3 p2, Vec3 p3, long double t) {
+            long double u=1.0L-t;
+            return v3(3.0L*(u*u*(p1.x-p0.x)+2.0L*u*t*(p2.x-p1.x)+t*t*(p3.x-p2.x)),
+                      3.0L*(u*u*(p1.y-p0.y)+2.0L*u*t*(p2.y-p1.y)+t*t*(p3.y-p2.y)),
+                      3.0L*(u*u*(p1.z-p0.z)+2.0L*u*t*(p2.z-p1.z)+t*t*(p3.z-p2.z)));
+        }
+
+        // ---- Catmull-Rom spline (3D) ----
+        static Vec3 catmull_rom3(Vec3 p0, Vec3 p1, Vec3 p2, Vec3 p3, long double t) {
+            long double t2=t*t, t3=t2*t;
+            return v3(0.5L*(2.0L*p1.x+(-p0.x+p2.x)*t+(2.0L*p0.x-5.0L*p1.x+4.0L*p2.x-p3.x)*t2+(-p0.x+3.0L*p1.x-3.0L*p2.x+p3.x)*t3),
+                      0.5L*(2.0L*p1.y+(-p0.y+p2.y)*t+(2.0L*p0.y-5.0L*p1.y+4.0L*p2.y-p3.y)*t2+(-p0.y+3.0L*p1.y-3.0L*p2.y+p3.y)*t3),
+                      0.5L*(2.0L*p1.z+(-p0.z+p2.z)*t+(2.0L*p0.z-5.0L*p1.z+4.0L*p2.z-p3.z)*t2+(-p0.z+3.0L*p1.z-3.0L*p2.z+p3.z)*t3));
+        }
+
+        // ---- Polynomial (Horner's method) ----
+        // c[0] + c[1]*x + c[2]*x^2 + ... (lowest to highest degree)
+        static long double poly_eval(const std::vector<long double>& c, long double x) {
+            if (c.empty()) return 0.0L;
+            long double r = c.back();
+            for (int i=(int)c.size()-2; i>=0; i--) r = r*x + c[i];
+            return r;
+        }
+        // Analytic derivative of the polynomial, evaluated at x
+        static long double poly_deriv_eval(const std::vector<long double>& c, long double x) {
+            if (c.size() < 2) return 0.0L;
+            long double r = (long double)(c.size()-1) * c.back();
+            for (int i=(int)c.size()-2; i>=1; i--) r = r*x + (long double)i*c[i];
+            return r;
+        }
+
+        // ---- Finite difference formulas ----
+        // All take sampled values and a step size h.
+        static long double deriv_fwd(long double y0, long double y1, long double h)               { return (y1-y0)/h; }
+        static long double deriv_back(long double ym1, long double y0, long double h)             { return (y0-ym1)/h; }
+        static long double deriv_cent(long double ym1, long double yp1, long double h)            { return (yp1-ym1)/(2.0L*h); }
+        static long double deriv2_cent(long double ym1, long double y0, long double yp1, long double h) {
+            return (ym1 - 2.0L*y0 + yp1) / (h*h);
+        }
+
+        // ---- Numerical integration over an array of evenly-spaced samples ----
+        // Trapezoidal rule: O(h^2) per step
+        static long double integrate_trap(const std::vector<long double>& y, long double dx) {
+            if (y.size() < 2) return 0.0L;
+            long double sum = (y.front() + y.back()) * 0.5L;
+            for (size_t i=1; i<y.size()-1; i++) sum += y[i];
+            return sum * dx;
+        }
+        // Simpson's 1/3 rule: O(h^4) per step. Uses the largest odd-count prefix.
+        static long double integrate_simp(const std::vector<long double>& y, long double dx) {
+            int n = (int)y.size();
+            if (n < 3) return integrate_trap(y, dx);
+            if (n % 2 == 0) n--;   // need odd number of points
+            long double sum = y[0] + y[n-1];
+            for (int i=1; i<n-1; i++) sum += (i%2==0 ? 2.0L : 4.0L) * y[i];
+            return sum * dx / 3.0L;
+        }
+
+        // ============================================================
+        //  linalg  —  Mat2, Mat3, Mat4, Quat
+        //
+        //  All matrices are row-major. Element at row r, col c:
+        //    Mat2:  m[r*2+c]     Mat3:  m[r*3+c]     Mat4:  m[r*4+c]
+        // ============================================================
+
+        struct Mat2 { long double m[4];  };
+        struct Mat3 { long double m[9];  };
+        struct Mat4 { long double m[16]; };
+        struct Quat { long double x, y, z, w; };   // w = scalar part
+
+        // ---- Mat2 ----
+
+        static Mat2 mat2(long double a,long double b,long double c,long double d) {
+            Mat2 m; m.m[0]=a; m.m[1]=b; m.m[2]=c; m.m[3]=d; return m;
+        }
+        static Mat2 mat2_id()                         { return mat2(1,0,0,1); }
+        static Mat2 mat2_zero()                        { return mat2(0,0,0,0); }
+        static Mat2 mat2_rot(long double a)            { return mat2(de_cos(a),-de_sin(a),de_sin(a),de_cos(a)); }
+        static Mat2 mat2_scale(long double sx,long double sy) { return mat2(sx,0,0,sy); }
+        static Mat2 mat2_transpose(Mat2 a)             { return mat2(a.m[0],a.m[2],a.m[1],a.m[3]); }
+        static long double mat2_det(Mat2 a)            { return a.m[0]*a.m[3] - a.m[1]*a.m[2]; }
+        static Mat2 mat2_mul(Mat2 a, Mat2 b) {
+            return mat2(a.m[0]*b.m[0]+a.m[1]*b.m[2], a.m[0]*b.m[1]+a.m[1]*b.m[3],
+                        a.m[2]*b.m[0]+a.m[3]*b.m[2], a.m[2]*b.m[1]+a.m[3]*b.m[3]);
+        }
+        static Mat2 mat2_inv(Mat2 a) {
+            long double d=mat2_det(a);
+            if (de_abso(d)<1e-7L) return mat2_zero();
+            long double inv=1.0L/d;
+            return mat2(a.m[3]*inv, -a.m[1]*inv, -a.m[2]*inv, a.m[0]*inv);
+        }
+        static Vec2 mat2_mul_v2(Mat2 m, Vec2 v) {
+            return v2(m.m[0]*v.x+m.m[1]*v.y, m.m[2]*v.x+m.m[3]*v.y);
+        }
+        static long double mat2_get(Mat2 m, int r, int c) { return m.m[r*2+c]; }
+
+        // ---- Mat3 ----
+
+        static Mat3 mat3(long double a,long double b,long double c,
+                         long double d,long double e,long double f2,
+                         long double g,long double h,long double ii) {
+            Mat3 m;
+            m.m[0]=a; m.m[1]=b; m.m[2]=c;
+            m.m[3]=d; m.m[4]=e; m.m[5]=f2;
+            m.m[6]=g; m.m[7]=h; m.m[8]=ii; return m;
+        }
+        static Mat3 mat3_id()   { return mat3(1,0,0, 0,1,0, 0,0,1); }
+        static Mat3 mat3_zero() { return mat3(0,0,0, 0,0,0, 0,0,0); }
+        static Mat3 mat3_scale(long double sx,long double sy,long double sz) { return mat3(sx,0,0, 0,sy,0, 0,0,sz); }
+        static Mat3 mat3_rot_x(long double a) { long double c=de_cos(a),s=de_sin(a); return mat3(1,0,0, 0,c,-s, 0,s,c); }
+        static Mat3 mat3_rot_y(long double a) { long double c=de_cos(a),s=de_sin(a); return mat3(c,0,s, 0,1,0, -s,0,c); }
+        static Mat3 mat3_rot_z(long double a) { long double c=de_cos(a),s=de_sin(a); return mat3(c,-s,0, s,c,0, 0,0,1); }
+        static Mat3 mat3_transpose(Mat3 a) {
+            return mat3(a.m[0],a.m[3],a.m[6], a.m[1],a.m[4],a.m[7], a.m[2],a.m[5],a.m[8]);
+        }
+        static long double mat3_det(Mat3 a) {
+            return a.m[0]*(a.m[4]*a.m[8]-a.m[5]*a.m[7])
+                  -a.m[1]*(a.m[3]*a.m[8]-a.m[5]*a.m[6])
+                  +a.m[2]*(a.m[3]*a.m[7]-a.m[4]*a.m[6]);
+        }
+        static Mat3 mat3_mul(Mat3 a, Mat3 b) {
+            Mat3 r;
+            for (int i=0;i<3;i++) for (int j=0;j<3;j++) {
+                r.m[i*3+j]=0;
+                for (int k=0;k<3;k++) r.m[i*3+j]+=a.m[i*3+k]*b.m[k*3+j];
+            }
+            return r;
+        }
+        static Mat3 mat3_inv(Mat3 a) {
+            long double d=mat3_det(a);
+            if (de_abso(d)<1e-7L) return mat3_zero();
+            long double inv=1.0L/d;
+            Mat3 r;
+            r.m[0]= (a.m[4]*a.m[8]-a.m[5]*a.m[7])*inv;
+            r.m[1]=-(a.m[1]*a.m[8]-a.m[2]*a.m[7])*inv;
+            r.m[2]= (a.m[1]*a.m[5]-a.m[2]*a.m[4])*inv;
+            r.m[3]=-(a.m[3]*a.m[8]-a.m[5]*a.m[6])*inv;
+            r.m[4]= (a.m[0]*a.m[8]-a.m[2]*a.m[6])*inv;
+            r.m[5]=-(a.m[0]*a.m[5]-a.m[2]*a.m[3])*inv;
+            r.m[6]= (a.m[3]*a.m[7]-a.m[4]*a.m[6])*inv;
+            r.m[7]=-(a.m[0]*a.m[7]-a.m[1]*a.m[6])*inv;
+            r.m[8]= (a.m[0]*a.m[4]-a.m[1]*a.m[3])*inv;
+            return r;
+        }
+        static Vec3 mat3_mul_v3(Mat3 m, Vec3 v) {
+            return v3(m.m[0]*v.x+m.m[1]*v.y+m.m[2]*v.z,
+                      m.m[3]*v.x+m.m[4]*v.y+m.m[5]*v.z,
+                      m.m[6]*v.x+m.m[7]*v.y+m.m[8]*v.z);
+        }
+        static long double mat3_get(Mat3 m, int r, int c) { return m.m[r*3+c]; }
+
+        // ---- Mat4 ----
+
+        static Mat4 mat4_raw(long double a,long double b,long double c,long double d,
+                             long double e,long double f2,long double g,long double h,
+                             long double ii,long double j2,long double k2,long double l2,
+                             long double mn,long double n2,long double o,long double p2) {
+            Mat4 m;
+            m.m[0]=a;  m.m[1]=b;  m.m[2]=c;  m.m[3]=d;
+            m.m[4]=e;  m.m[5]=f2; m.m[6]=g;  m.m[7]=h;
+            m.m[8]=ii; m.m[9]=j2; m.m[10]=k2;m.m[11]=l2;
+            m.m[12]=mn;m.m[13]=n2;m.m[14]=o; m.m[15]=p2;
+            return m;
+        }
+        static Mat4 mat4_id()   { return mat4_raw(1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1); }
+        static Mat4 mat4_zero() { return mat4_raw(0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0); }
+
+        static Mat4 mat4_translate(long double tx,long double ty,long double tz) {
+            return mat4_raw(1,0,0,tx, 0,1,0,ty, 0,0,1,tz, 0,0,0,1);
+        }
+        static Mat4 mat4_scale(long double sx,long double sy,long double sz) {
+            return mat4_raw(sx,0,0,0, 0,sy,0,0, 0,0,sz,0, 0,0,0,1);
+        }
+        static Mat4 mat4_rot_x(long double a) {
+            long double c=de_cos(a),s=de_sin(a);
+            return mat4_raw(1,0,0,0, 0,c,-s,0, 0,s,c,0, 0,0,0,1);
+        }
+        static Mat4 mat4_rot_y(long double a) {
+            long double c=de_cos(a),s=de_sin(a);
+            return mat4_raw(c,0,s,0, 0,1,0,0, -s,0,c,0, 0,0,0,1);
+        }
+        static Mat4 mat4_rot_z(long double a) {
+            long double c=de_cos(a),s=de_sin(a);
+            return mat4_raw(c,-s,0,0, s,c,0,0, 0,0,1,0, 0,0,0,1);
+        }
+        static Mat4 mat4_rot_axis(Vec3 axis, long double angle) {
+            Vec3 n=v3_norm(axis);
+            long double c=de_cos(angle),s=de_sin(angle),t=1.0L-c;
+            return mat4_raw(
+                t*n.x*n.x+c,       t*n.x*n.y-s*n.z,  t*n.x*n.z+s*n.y,  0,
+                t*n.x*n.y+s*n.z,   t*n.y*n.y+c,      t*n.y*n.z-s*n.x,  0,
+                t*n.x*n.z-s*n.y,   t*n.y*n.z+s*n.x,  t*n.z*n.z+c,      0,
+                0,                  0,                 0,                 1);
+        }
+        static Mat4 mat4_transpose(Mat4 a) {
+            return mat4_raw(a.m[0],a.m[4],a.m[8], a.m[12],
+                            a.m[1],a.m[5],a.m[9], a.m[13],
+                            a.m[2],a.m[6],a.m[10],a.m[14],
+                            a.m[3],a.m[7],a.m[11],a.m[15]);
+        }
+        static Mat4 mat4_mul(Mat4 a, Mat4 b) {
+            Mat4 r;
+            for (int i=0;i<4;i++) for (int j=0;j<4;j++) {
+                r.m[i*4+j]=0;
+                for (int k=0;k<4;k++) r.m[i*4+j]+=a.m[i*4+k]*b.m[k*4+j];
+            }
+            return r;
+        }
+        // Transform a point (w=1): applies translation
+        static Vec3 mat4_mul_pt(Mat4 m, Vec3 v) {
+            long double x=m.m[0]*v.x+m.m[1]*v.y+m.m[2]*v.z+m.m[3];
+            long double y=m.m[4]*v.x+m.m[5]*v.y+m.m[6]*v.z+m.m[7];
+            long double z=m.m[8]*v.x+m.m[9]*v.y+m.m[10]*v.z+m.m[11];
+            long double w=m.m[12]*v.x+m.m[13]*v.y+m.m[14]*v.z+m.m[15];
+            if (de_abso(w)>1e-7L) { x/=w; y/=w; z/=w; }
+            return v3(x,y,z);
+        }
+        // Transform a direction (w=0): ignores translation
+        static Vec3 mat4_mul_dir(Mat4 m, Vec3 v) {
+            return v3(m.m[0]*v.x+m.m[1]*v.y+m.m[2]*v.z,
+                      m.m[4]*v.x+m.m[5]*v.y+m.m[6]*v.z,
+                      m.m[8]*v.x+m.m[9]*v.y+m.m[10]*v.z);
+        }
+        static long double mat4_get(Mat4 m, int r, int c) { return m.m[r*4+c]; }
+
+        // General 4×4 inverse (cofactor method)
+        static Mat4 mat4_inv(Mat4 m) {
+            long double* s=m.m;
+            long double c0 = s[5]*s[10]*s[15]-s[5]*s[11]*s[14]-s[9]*s[6]*s[15]+s[9]*s[7]*s[14]+s[13]*s[6]*s[11]-s[13]*s[7]*s[10];
+            long double c4 =-s[4]*s[10]*s[15]+s[4]*s[11]*s[14]+s[8]*s[6]*s[15]-s[8]*s[7]*s[14]-s[12]*s[6]*s[11]+s[12]*s[7]*s[10];
+            long double c8 = s[4]*s[9] *s[15]-s[4]*s[11]*s[13]-s[8]*s[5]*s[15]+s[8]*s[7]*s[13]+s[12]*s[5]*s[11]-s[12]*s[7]*s[9];
+            long double c12=-s[4]*s[9] *s[14]+s[4]*s[10]*s[13]+s[8]*s[5]*s[14]-s[8]*s[6]*s[13]-s[12]*s[5]*s[10]+s[12]*s[6]*s[9];
+            long double det=s[0]*c0+s[1]*c4+s[2]*c8+s[3]*c12;
+            if (de_abso(det)<1e-7L) return mat4_id();
+            long double inv=1.0L/det;
+            Mat4 r;
+            r.m[0]=c0*inv; r.m[4]=c4*inv; r.m[8]=c8*inv; r.m[12]=c12*inv;
+            r.m[1] =(-s[1]*s[10]*s[15]+s[1]*s[11]*s[14]+s[9]*s[2]*s[15]-s[9]*s[3]*s[14]-s[13]*s[2]*s[11]+s[13]*s[3]*s[10])*inv;
+            r.m[5] =( s[0]*s[10]*s[15]-s[0]*s[11]*s[14]-s[8]*s[2]*s[15]+s[8]*s[3]*s[14]+s[12]*s[2]*s[11]-s[12]*s[3]*s[10])*inv;
+            r.m[9] =(-s[0]*s[9] *s[15]+s[0]*s[11]*s[13]+s[8]*s[1]*s[15]-s[8]*s[3]*s[13]-s[12]*s[1]*s[11]+s[12]*s[3]*s[9] )*inv;
+            r.m[13]=( s[0]*s[9] *s[14]-s[0]*s[10]*s[13]-s[8]*s[1]*s[14]+s[8]*s[2]*s[13]+s[12]*s[1]*s[10]-s[12]*s[2]*s[9] )*inv;
+            r.m[2] =( s[1]*s[6] *s[15]-s[1]*s[7] *s[14]-s[5]*s[2]*s[15]+s[5]*s[3]*s[14]+s[13]*s[2]*s[7] -s[13]*s[3]*s[6] )*inv;
+            r.m[6] =(-s[0]*s[6] *s[15]+s[0]*s[7] *s[14]+s[4]*s[2]*s[15]-s[4]*s[3]*s[14]-s[12]*s[2]*s[7] +s[12]*s[3]*s[6] )*inv;
+            r.m[10]=( s[0]*s[5] *s[15]-s[0]*s[7] *s[13]-s[4]*s[1]*s[15]+s[4]*s[3]*s[13]+s[12]*s[1]*s[7] -s[12]*s[3]*s[5] )*inv;
+            r.m[14]=(-s[0]*s[5] *s[14]+s[0]*s[6] *s[13]+s[4]*s[1]*s[14]-s[4]*s[2]*s[13]-s[12]*s[1]*s[6] +s[12]*s[2]*s[5] )*inv;
+            r.m[3] =(-s[1]*s[6] *s[11]+s[1]*s[7] *s[10]+s[5]*s[2]*s[11]-s[5]*s[3]*s[10]-s[9]*s[2]*s[7]  +s[9]*s[3]*s[6]  )*inv;
+            r.m[7] =( s[0]*s[6] *s[11]-s[0]*s[7] *s[10]-s[4]*s[2]*s[11]+s[4]*s[3]*s[10]+s[8]*s[2]*s[7]  -s[8]*s[3]*s[6]  )*inv;
+            r.m[11]=(-s[0]*s[5] *s[11]+s[0]*s[7] *s[9] +s[4]*s[1]*s[11]-s[4]*s[3]*s[9] -s[8]*s[1]*s[7]  +s[8]*s[3]*s[5]  )*inv;
+            r.m[15]=( s[0]*s[5] *s[10]-s[0]*s[6] *s[9] -s[4]*s[1]*s[10]+s[4]*s[2]*s[9] +s[8]*s[1]*s[6]  -s[8]*s[2]*s[5]  )*inv;
+            return r;
+        }
+
+        // Perspective projection — right-hand, -Z forward (OpenGL convention)
+        // fov_y: vertical FOV in radians, aspect = width/height
+        static Mat4 mat4_perspective(long double fov_y,long double aspect,long double near_z,long double far_z) {
+            long double f=1.0L/de_tan(fov_y*0.5L), nf=1.0L/(near_z-far_z);
+            return mat4_raw(f/aspect, 0, 0,                          0,
+                            0,         f, 0,                          0,
+                            0,         0, (far_z+near_z)*nf,         2.0L*far_z*near_z*nf,
+                            0,         0,-1.0L,                       0);
+        }
+        // Orthographic projection
+        static Mat4 mat4_ortho(long double l,long double r2,long double b2,long double t2,long double n2,long double f2) {
+            return mat4_raw(2.0L/(r2-l),  0,            0,            -(r2+l)/(r2-l),
+                            0,            2.0L/(t2-b2), 0,            -(t2+b2)/(t2-b2),
+                            0,            0,           -2.0L/(f2-n2), -(f2+n2)/(f2-n2),
+                            0,            0,            0,             1.0L);
+        }
+        // View matrix: right-hand, eye looking toward target
+        static Mat4 mat4_look_at(Vec3 eye, Vec3 target, Vec3 up) {
+            Vec3 fz=v3_norm(v3_sub(eye,target));   // camera Z (points away from scene)
+            Vec3 rx=v3_norm(v3_cross(up,fz));       // camera X (right)
+            Vec3 uy=v3_cross(fz,rx);                // camera Y (up, re-orthogonalised)
+            return mat4_raw( rx.x, rx.y, rx.z,-v3_dot(rx,eye),
+                             uy.x, uy.y, uy.z,-v3_dot(uy,eye),
+                             fz.x, fz.y, fz.z,-v3_dot(fz,eye),
+                             0,    0,    0,    1.0L);
+        }
+        // Compose a TRS (Translation × Rotation × Scale) matrix
+        static Mat4 mat4_trs(Vec3 t, struct Quat q, Vec3 s);   // forward-declared, defined after Quat
+
+        // ---- Quat ----
+
+        static Quat quat(long double x,long double y,long double z,long double w2) {
+            Quat q; q.x=x; q.y=y; q.z=z; q.w=w2; return q;
+        }
+        static Quat quat_id() { return quat(0.0L,0.0L,0.0L,1.0L); }
+
+        static long double quat_len_sq(Quat q) { return q.x*q.x+q.y*q.y+q.z*q.z+q.w*q.w; }
+        static long double quat_len(Quat q)    { return de_sqrt(quat_len_sq(q)); }
+        static long double quat_dot(Quat a, Quat b) { return a.x*b.x+a.y*b.y+a.z*b.z+a.w*b.w; }
+
+        static Quat quat_norm(Quat q) {
+            long double l=quat_len(q);
+            return l<1e-7L ? quat_id() : quat(q.x/l,q.y/l,q.z/l,q.w/l);
+        }
+        static Quat quat_conjugate(Quat q) { return quat(-q.x,-q.y,-q.z, q.w); }
+        static Quat quat_inv(Quat q) {
+            long double lsq=quat_len_sq(q);
+            return lsq<1e-7L ? quat_id() : quat(-q.x/lsq,-q.y/lsq,-q.z/lsq,q.w/lsq);
+        }
+        static Quat quat_mul(Quat a, Quat b) {
+            return quat(a.w*b.x+a.x*b.w+a.y*b.z-a.z*b.y,
+                        a.w*b.y-a.x*b.z+a.y*b.w+a.z*b.x,
+                        a.w*b.z+a.x*b.y-a.y*b.x+a.z*b.w,
+                        a.w*b.w-a.x*b.x-a.y*b.y-a.z*b.z);
+        }
+        static Quat quat_from_axis_angle(Vec3 axis, long double angle) {
+            Vec3 n=v3_norm(axis);
+            long double s=de_sin(angle*0.5L);
+            return quat_norm(quat(n.x*s,n.y*s,n.z*s,de_cos(angle*0.5L)));
+        }
+        // Euler angles → quaternion (YXZ order: yaw, pitch, roll)
+        static Quat quat_from_euler(long double pitch,long double yaw,long double roll) {
+            long double cy=de_cos(yaw*0.5L),sy=de_sin(yaw*0.5L);
+            long double cp=de_cos(pitch*0.5L),sp=de_sin(pitch*0.5L);
+            long double cr=de_cos(roll*0.5L),sr=de_sin(roll*0.5L);
+            return quat_norm(quat(sr*cp*cy-cr*sp*sy, cr*sp*cy+sr*cp*sy,
+                                  cr*cp*sy-sr*sp*cy, cr*cp*cy+sr*sp*sy));
+        }
+        // Rotate a Vec3 by a unit quaternion
+        static Vec3 quat_apply(Quat q, Vec3 v) {
+            long double tx=2.0L*(q.y*v.z-q.z*v.y);
+            long double ty=2.0L*(q.z*v.x-q.x*v.z);
+            long double tz=2.0L*(q.x*v.y-q.y*v.x);
+            return v3(v.x+q.w*tx+q.y*tz-q.z*ty,
+                      v.y+q.w*ty+q.z*tx-q.x*tz,
+                      v.z+q.w*tz+q.x*ty-q.y*tx);
+        }
+        static Quat quat_slerp(Quat a, Quat b, long double t) {
+            long double d=quat_dot(a,b);
+            if (d<0.0L) { b=quat(-b.x,-b.y,-b.z,-b.w); d=-d; }
+            if (d>0.9995L)
+                return quat_norm(quat(a.x+t*(b.x-a.x),a.y+t*(b.y-a.y),a.z+t*(b.z-a.z),a.w+t*(b.w-a.w)));
+            long double th0=de_acos(d), th=th0*t;
+            long double s0=de_cos(th)-d*de_sin(th)/de_sin(th0);
+            long double s1=de_sin(th)/de_sin(th0);
+            return quat(s0*a.x+s1*b.x, s0*a.y+s1*b.y, s0*a.z+s1*b.z, s0*a.w+s1*b.w);
+        }
+        static Mat4 quat_to_mat4(Quat q) {
+            long double x2=q.x*q.x,y2=q.y*q.y,z2=q.z*q.z;
+            long double xy=q.x*q.y,xz=q.x*q.z,yz=q.y*q.z;
+            long double wx=q.w*q.x,wy=q.w*q.y,wz=q.w*q.z;
+            return mat4_raw(1-2*(y2+z2),  2*(xy-wz),   2*(xz+wy),  0,
+                            2*(xy+wz),    1-2*(x2+z2), 2*(yz-wx),  0,
+                            2*(xz-wy),    2*(yz+wx),   1-2*(x2+y2),0,
+                            0,            0,           0,           1);
+        }
+        static Quat quat_from_mat4(Mat4 m) {
+            long double tr=m.m[0]+m.m[5]+m.m[10]; Quat q;
+            if (tr>0.0L) {
+                long double s=de_sqrt(tr+1.0L)*2.0L;
+                q.w=0.25L*s; q.x=(m.m[9]-m.m[6])/s; q.y=(m.m[2]-m.m[8])/s; q.z=(m.m[4]-m.m[1])/s;
+            } else if (m.m[0]>m.m[5]&&m.m[0]>m.m[10]) {
+                long double s=de_sqrt(1.0L+m.m[0]-m.m[5]-m.m[10])*2.0L;
+                q.w=(m.m[9]-m.m[6])/s; q.x=0.25L*s; q.y=(m.m[1]+m.m[4])/s; q.z=(m.m[2]+m.m[8])/s;
+            } else if (m.m[5]>m.m[10]) {
+                long double s=de_sqrt(1.0L+m.m[5]-m.m[0]-m.m[10])*2.0L;
+                q.w=(m.m[2]-m.m[8])/s; q.x=(m.m[1]+m.m[4])/s; q.y=0.25L*s; q.z=(m.m[6]+m.m[9])/s;
+            } else {
+                long double s=de_sqrt(1.0L+m.m[10]-m.m[0]-m.m[5])*2.0L;
+                q.w=(m.m[4]-m.m[1])/s; q.x=(m.m[2]+m.m[8])/s; q.y=(m.m[6]+m.m[9])/s; q.z=0.25L*s;
+            }
+            return quat_norm(q);
+        }
+        static long double quat_angle(Quat q)  { return 2.0L*de_acos(de_clamp(q.w,-1.0L,1.0L)); }
+        static Vec3        quat_axis(Quat q)   {
+            long double s=de_sqrt(de_max(0.0L,1.0L-q.w*q.w));
+            return s<1e-7L ? v3_up() : v3(q.x/s,q.y/s,q.z/s);
+        }
+
+        // TRS matrix (defined after Quat so quat_to_mat4 is available)
+        static Mat4 mat4_trs(Vec3 t, Quat q, Vec3 s) {
+            return mat4_mul(mat4_translate(t.x,t.y,t.z),
+                   mat4_mul(quat_to_mat4(q),
+                            mat4_scale(s.x,s.y,s.z)));
+        }
+
+        // ============================================================
+        //  physics3d  —  Body3D, Sphere, AABB3, Plane, Ray3, RayHit3
+        // ============================================================
+
+        struct Body3D  { long double px,py,pz, vx,vy,vz, mass,drag; };
+        struct Sphere  { long double cx,cy,cz, r; };
+        struct AABB3   { long double cx,cy,cz, hw,hh,hd; };
+        struct Plane3  { long double nx,ny,nz, d; };  // dot(n,p) = d; n is unit
+        struct Ray3    { long double ox,oy,oz, dx,dy,dz; };
+        struct RayHit3 { bool hit; long double t, nx,ny,nz; };
+
+        // ---- Body3D ----
+
+        static Body3D body3d(long double px,long double py,long double pz,long double mass,long double drag) {
+            return {px,py,pz, 0,0,0, mass,drag};
+        }
+        static void body3d_impulse(Body3D& b,long double ix,long double iy,long double iz) {
+            if (b.mass<=0.0L) return;
+            b.vx+=ix/b.mass; b.vy+=iy/b.mass; b.vz+=iz/b.mass;
+        }
+        static void body3d_force(Body3D& b,long double fx,long double fy,long double fz,long double dt) {
+            if (b.mass<=0.0L) return;
+            b.vx+=(fx/b.mass)*dt; b.vy+=(fy/b.mass)*dt; b.vz+=(fz/b.mass)*dt;
+        }
+        // Apply downward gravity. g = 9.81 for Earth. Decrements vy.
+        static void body3d_gravity(Body3D& b,long double g,long double dt) { b.vy-=g*dt; }
+        static void body3d_update(Body3D& b,long double dt) {
+            b.px+=b.vx*dt; b.py+=b.vy*dt; b.pz+=b.vz*dt;
+            long double df=de_pow(1.0L-de_clamp(b.drag,0.0L,1.0L),dt);
+            b.vx*=df; b.vy*=df; b.vz*=df;
+        }
+        static void body3d_limit_speed(Body3D& b,long double ms) {
+            long double ssq=b.vx*b.vx+b.vy*b.vy+b.vz*b.vz;
+            if (ssq>ms*ms) { long double sc=ms/de_sqrt(ssq); b.vx*=sc; b.vy*=sc; b.vz*=sc; }
+        }
+        static Vec3   body3d_pos(Body3D b)          { return v3(b.px,b.py,b.pz); }
+        static Vec3   body3d_vel(Body3D b)          { return v3(b.vx,b.vy,b.vz); }
+        static long double body3d_speed(Body3D b)   { return de_sqrt(b.vx*b.vx+b.vy*b.vy+b.vz*b.vz); }
+        static Sphere body3d_sphere(Body3D b,long double r)                { return {b.px,b.py,b.pz,r}; }
+        static AABB3  body3d_aabb3(Body3D b,long double hw,long double hh,long double hd) {
+            return {b.px,b.py,b.pz,hw,hh,hd};
+        }
+        static void resolve3d_elastic(Body3D& a,Body3D& o,Vec3 mtv,long double rest) {
+            long double tm=a.mass+o.mass; if (tm<=0.0L) return;
+            long double ra=o.mass/tm, rb=a.mass/tm;
+            a.px+=mtv.x*ra; a.py+=mtv.y*ra; a.pz+=mtv.z*ra;
+            o.px-=mtv.x*rb; o.py-=mtv.y*rb; o.pz-=mtv.z*rb;
+            Vec3 n=v3_norm(mtv);
+            long double rvn=(a.vx-o.vx)*n.x+(a.vy-o.vy)*n.y+(a.vz-o.vz)*n.z;
+            if (rvn>=0.0L) return;
+            long double j=-(1.0L+rest)*rvn/tm;
+            a.vx+=j*o.mass*n.x; a.vy+=j*o.mass*n.y; a.vz+=j*o.mass*n.z;
+            o.vx-=j*a.mass*n.x; o.vy-=j*a.mass*n.y; o.vz-=j*a.mass*n.z;
+        }
+
+        // ---- Sphere ----
+
+        static Sphere sphere(long double cx,long double cy,long double cz,long double r) { return {cx,cy,cz,r}; }
+        static Vec3   sphere_centre3(Sphere s)        { return v3(s.cx,s.cy,s.cz); }
+        static Sphere sphere_move3(Sphere s,Vec3 d)   { return sphere(s.cx+d.x,s.cy+d.y,s.cz+d.z,s.r); }
+        static bool sphere_overlaps3(Sphere a,Sphere b) {
+            long double dx=a.cx-b.cx,dy=a.cy-b.cy,dz=a.cz-b.cz,rs=a.r+b.r;
+            return dx*dx+dy*dy+dz*dz < rs*rs;
+        }
+        static bool sphere_contains_pt3(Sphere s,Vec3 p) {
+            long double dx=s.cx-p.x,dy=s.cy-p.y,dz=s.cz-p.z;
+            return dx*dx+dy*dy+dz*dz <= s.r*s.r;
+        }
+        static Vec3 sphere_mtv3(Sphere a,Sphere b) {
+            long double dx=b.cx-a.cx,dy=b.cy-a.cy,dz=b.cz-a.cz;
+            long double dsq=dx*dx+dy*dy+dz*dz, rs=a.r+b.r;
+            if (dsq>=rs*rs) return v3_zero();
+            long double d=de_sqrt(dsq), pen=rs-d;
+            return d<1e-7L ? v3(pen,0,0) : v3(dx/d*pen,dy/d*pen,dz/d*pen);
+        }
+
+        // ---- AABB3 ----
+
+        static AABB3 aabb3(long double cx,long double cy,long double cz,long double hw,long double hh,long double hd) {
+            return {cx,cy,cz,hw,hh,hd};
+        }
+        static AABB3 aabb3_from_tl(long double x,long double y,long double z,long double w2,long double h2,long double d2) {
+            return aabb3(x+w2*0.5L,y+h2*0.5L,z+d2*0.5L,w2*0.5L,h2*0.5L,d2*0.5L);
+        }
+        static long double aabb3_left(AABB3 b)   { return b.cx-b.hw; }
+        static long double aabb3_right(AABB3 b)  { return b.cx+b.hw; }
+        static long double aabb3_bottom(AABB3 b) { return b.cy-b.hh; }
+        static long double aabb3_top(AABB3 b)    { return b.cy+b.hh; }
+        static long double aabb3_back(AABB3 b)   { return b.cz-b.hd; }
+        static long double aabb3_front(AABB3 b)  { return b.cz+b.hd; }
+        static Vec3  aabb3_centre(AABB3 b) { return v3(b.cx,b.cy,b.cz); }
+        static Vec3  aabb3_size(AABB3 b)   { return v3(b.hw*2.0L,b.hh*2.0L,b.hd*2.0L); }
+        static AABB3 aabb3_move(AABB3 b,Vec3 d)   { return aabb3(b.cx+d.x,b.cy+d.y,b.cz+d.z,b.hw,b.hh,b.hd); }
+        static AABB3 aabb3_expand(AABB3 b,long double a) { return aabb3(b.cx,b.cy,b.cz,b.hw+a,b.hh+a,b.hd+a); }
+        static bool aabb3_overlaps(AABB3 a,AABB3 b) {
+            return de_abso(a.cx-b.cx)<(a.hw+b.hw) &&
+                   de_abso(a.cy-b.cy)<(a.hh+b.hh) &&
+                   de_abso(a.cz-b.cz)<(a.hd+b.hd);
+        }
+        static bool aabb3_contains_pt(AABB3 b,Vec3 p) {
+            return p.x>=aabb3_left(b)&&p.x<=aabb3_right(b)&&
+                   p.y>=aabb3_bottom(b)&&p.y<=aabb3_top(b)&&
+                   p.z>=aabb3_back(b)&&p.z<=aabb3_front(b);
+        }
+        static Vec3 aabb3_mtv(AABB3 a,AABB3 b) {
+            long double ox=(a.hw+b.hw)-de_abso(a.cx-b.cx);
+            long double oy=(a.hh+b.hh)-de_abso(a.cy-b.cy);
+            long double oz=(a.hd+b.hd)-de_abso(a.cz-b.cz);
+            if (ox<=0.0L||oy<=0.0L||oz<=0.0L) return v3_zero();
+            long double sx=a.cx<b.cx?-1.0L:1.0L,sy=a.cy<b.cy?-1.0L:1.0L,sz=a.cz<b.cz?-1.0L:1.0L;
+            if (ox<=oy&&ox<=oz) return v3(ox*sx,0,0);
+            if (oy<=ox&&oy<=oz) return v3(0,oy*sy,0);
+            return v3(0,0,oz*sz);
+        }
+        static bool sphere_aabb3_overlaps(Sphere s,AABB3 b) {
+            long double nx=de_clamp(s.cx,aabb3_left(b),aabb3_right(b));
+            long double ny=de_clamp(s.cy,aabb3_bottom(b),aabb3_top(b));
+            long double nz=de_clamp(s.cz,aabb3_back(b),aabb3_front(b));
+            long double dx=s.cx-nx,dy=s.cy-ny,dz=s.cz-nz;
+            return dx*dx+dy*dy+dz*dz < s.r*s.r;
+        }
+
+        // ---- Plane3 ----
+
+        static Plane3 plane3(long double nx,long double ny,long double nz,long double d2) { return {nx,ny,nz,d2}; }
+        static Plane3 plane3_from_pt_normal(Vec3 pt,Vec3 n) {
+            Vec3 nv=v3_norm(n);
+            return plane3(nv.x,nv.y,nv.z, nv.x*pt.x+nv.y*pt.y+nv.z*pt.z);
+        }
+        static Plane3 plane3_from_pts(Vec3 a,Vec3 b2,Vec3 c2) {
+            return plane3_from_pt_normal(a, v3_norm(v3_cross(v3_sub(b2,a),v3_sub(c2,a))));
+        }
+        static long double plane3_dist(Plane3 pl,Vec3 p) { return pl.nx*p.x+pl.ny*p.y+pl.nz*p.z-pl.d; }
+        static Vec3 plane3_project_pt(Plane3 pl,Vec3 p)  {
+            long double d=plane3_dist(pl,p);
+            return v3(p.x-pl.nx*d,p.y-pl.ny*d,p.z-pl.nz*d);
+        }
+        static Vec3 plane3_normal(Plane3 pl)   { return v3(pl.nx,pl.ny,pl.nz); }
+        static bool plane3_side(Plane3 pl,Vec3 p) { return plane3_dist(pl,p)>=0.0L; }
+
+        // ---- Ray3 ----
+
+        static RayHit3 rayhit3_none() { return {false,1.0L,0,0,0}; }
+        static Ray3 ray3(long double ox,long double oy,long double oz,long double dx,long double dy,long double dz) {
+            return {ox,oy,oz,dx,dy,dz};
+        }
+        static Ray3 ray3_from_pts(Vec3 origin,Vec3 target) {
+            Vec3 d=v3_norm(v3_sub(target,origin));
+            return ray3(origin.x,origin.y,origin.z,d.x,d.y,d.z);
+        }
+        static Vec3 ray3_at(Ray3 r,long double t) { return v3(r.ox+r.dx*t,r.oy+r.dy*t,r.oz+r.dz*t); }
+
+        static RayHit3 ray3_vs_sphere(Ray3 r,Sphere s) {
+            long double fx=r.ox-s.cx,fy=r.oy-s.cy,fz=r.oz-s.cz;
+            long double qa=r.dx*r.dx+r.dy*r.dy+r.dz*r.dz;
+            long double qb=2.0L*(fx*r.dx+fy*r.dy+fz*r.dz);
+            long double qc=fx*fx+fy*fy+fz*fz-s.r*s.r;
+            long double disc=qb*qb-4.0L*qa*qc;
+            if (disc<0.0L) return rayhit3_none();
+            long double sq=de_sqrt(disc),t1=(-qb-sq)/(2.0L*qa),t2=(-qb+sq)/(2.0L*qa);
+            long double tt=t1<0.0L?t2:t1;
+            if (tt<0.0L) return rayhit3_none();
+            long double hx=r.ox+r.dx*tt,hy=r.oy+r.dy*tt,hz=r.oz+r.dz*tt;
+            long double nl=de_sqrt((hx-s.cx)*(hx-s.cx)+(hy-s.cy)*(hy-s.cy)+(hz-s.cz)*(hz-s.cz));
+            return {true,tt,(hx-s.cx)/nl,(hy-s.cy)/nl,(hz-s.cz)/nl};
+        }
+        static RayHit3 ray3_vs_aabb3(Ray3 r,AABB3 b) {
+            long double tmin=0.0L,tmax=1e30L,nx=0.0L,ny=0.0L,nz=0.0L;
+            #define DE_SLAB(ro,rd,lo,hi,nnx,nny,nnz) \
+                if (de_abso(rd)<1e-7L) { if (ro<lo||ro>hi) return rayhit3_none(); } \
+                else { long double _t1=(lo-ro)/rd,_t2=(hi-ro)/rd; \
+                       if (_t1>_t2){long double _t=_t1;_t1=_t2;_t2=_t;} \
+                       if (_t1>tmin){tmin=_t1;nx=nnx;ny=nny;nz=nnz;} \
+                       if (_t2<tmax) tmax=_t2; if(tmin>tmax) return rayhit3_none(); }
+            DE_SLAB(r.ox,r.dx,aabb3_left(b), aabb3_right(b), r.dx>0?-1:1,0,0)
+            DE_SLAB(r.oy,r.dy,aabb3_bottom(b),aabb3_top(b),  0,r.dy>0?-1:1,0)
+            DE_SLAB(r.oz,r.dz,aabb3_back(b),  aabb3_front(b),0,0,r.dz>0?-1:1)
+            #undef DE_SLAB
+            if (tmin<0.0L) return rayhit3_none();
+            return {true,tmin,nx,ny,nz};
+        }
+        static RayHit3 ray3_vs_plane3(Ray3 r,Plane3 pl) {
+            long double denom=pl.nx*r.dx+pl.ny*r.dy+pl.nz*r.dz;
+            if (de_abso(denom)<1e-7L) return rayhit3_none();
+            long double t=(pl.d-(pl.nx*r.ox+pl.ny*r.oy+pl.nz*r.oz))/denom;
+            if (t<0.0L) return rayhit3_none();
+            long double sx=denom<0.0L?1.0L:-1.0L;
+            return {true,t,pl.nx*sx,pl.ny*sx,pl.nz*sx};
+        }
     )DELANG_STDLIB";
 }

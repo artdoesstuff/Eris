@@ -70,6 +70,14 @@ int main(int argc, char* argv[]) {
         else                                { sourceFile = arg; }
     }
 
+    // On Windows target, ensure the output binary has a .exe extension.
+    if (targetWindows) {
+        if (outputBinary.size() < 4 ||
+            outputBinary.substr(outputBinary.size() - 4) != ".exe") {
+            outputBinary += ".exe";
+        }
+    }
+
     if (sourceFile.empty()) {
         std::cerr << "Error: No source file specified.\n";
         return 1;
@@ -102,17 +110,33 @@ int main(int argc, char* argv[]) {
     outFile << generatedCpp;
     outFile.close();
 
-    std::string cxx = findCompiler();
-    if (cxx.empty()) {
-        std::cerr << "Error: No C++ compiler found (tried clang++).\n";
-        std::system(("rm -f " + tempCpp).c_str());
-        return 1;
+    std::string cxx;
+    if (targetWindows) {
+        // Cross-compile for Windows: prefer MinGW cross-compiler.
+        if (std::system("x86_64-w64-mingw32-g++ --version > /dev/null 2>&1") == 0)
+            cxx = "x86_64-w64-mingw32-g++";
+        else if (std::system("i686-w64-mingw32-g++ --version > /dev/null 2>&1") == 0)
+            cxx = "i686-w64-mingw32-g++";
+        else {
+            std::cerr << "Error: No MinGW cross-compiler found.\n"
+                      << "  Install with: sudo apt install mingw-w64\n"
+                      << "  Or compile on Windows directly.\n";
+            std::system(("rm -f " + tempCpp).c_str());
+            return 1;
+        }
+    } else {
+        cxx = findCompiler();
+        if (cxx.empty()) {
+            std::cerr << "Error: No C++ compiler found (tried clang++).\n";
+            std::system(("rm -f " + tempCpp).c_str());
+            return 1;
+        }
     }
 
     std::string linkFlags = extractLinkFlags(generatedCpp);
 
     std::string compileCmd =
-        cxx + " -std=c++26 -O2 -Wall -Wno-unused-variable -Wno-unused-function "
+        cxx + (targetWindows ? " -std=c++20 -static -static-libgcc -static-libstdc++" : " -std=c++26") + " -O2 -Wall -Wno-unused-variable -Wno-unused-function "
         + tempCpp + " -o " + outputBinary
         + linkFlags
         + " 2>&1";
@@ -120,8 +144,13 @@ int main(int argc, char* argv[]) {
     int compileResult = std::system(compileCmd.c_str());
 
     if (compileResult == 0) {
-        std::system(("./" + outputBinary).c_str());
-        std::system(("rm -f " + tempCpp + " " + outputBinary).c_str());
+        std::system(("rm -f " + tempCpp).c_str());
+        if (!targetWindows) {
+            std::system(("./" + outputBinary).c_str());
+            std::system(("rm -f " + outputBinary).c_str());
+        } else {
+            std::cerr << "Built: " << outputBinary << "\n";
+        }
     } else {
         std::cerr << "\nDeLang Error: Compiler failed on transpiled code.\n";
         std::cerr << "Tip: run 'delang " << sourceFile
