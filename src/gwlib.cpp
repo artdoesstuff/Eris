@@ -1,12 +1,12 @@
 #include "gwlib.hpp"
 
 std::string getBuiltinGWLibSource() {
-    return R"DELANG_GWLIB(
+    return R"ERIS_GWLIB(
         // === window ===
         raw {
-            // @delang_link gdi32
-            // @delang_link user32
-            // @delang_cflag -mwindows
+            // @eris_link gdi32
+            // @eris_link user32
+            // @eris_cflag -mwindows
             #include <windows.h>
             #include <cstdint>
             #include <vector>
@@ -104,14 +104,14 @@ std::string getBuiltinGWLibSource() {
                 wc.hInstance     = hInst;
                 wc.hCursor       = LoadCursor(nullptr, IDC_ARROW);
                 wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
-                wc.lpszClassName = "DeLangWnd";
+                wc.lpszClassName = "ErisWnd";
                 RegisterClassExA(&wc);
 
                 DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
                 RECT rect = {0, 0, w, h};
                 AdjustWindowRect(&rect, style, FALSE);
 
-                de_ctx.hwnd = CreateWindowExA(0, "DeLangWnd", title.c_str(), style,
+                de_ctx.hwnd = CreateWindowExA(0, "ErisWnd", title.c_str(), style,
                     CW_USEDEFAULT, CW_USEDEFAULT,
                     rect.right - rect.left, rect.bottom - rect.top,
                     nullptr, nullptr, hInst, nullptr);
@@ -149,7 +149,7 @@ std::string getBuiltinGWLibSource() {
             void de_win_set_pixel(int x, int y, uint32_t col) {
                 if (x < 0 || x >= de_ctx.w || y < 0 || y >= de_ctx.h) return;
                 // Win32 DIB BI_RGB 32bpp: memory = B,G,R,X = 0x00RRGGBB as uint32_t
-                // DeLang col is already 0x00RRGGBB — no conversion needed.
+                // Eris col is already 0x00RRGGBB — no conversion needed.
                 de_ctx.px[(size_t)y * de_ctx.w + x] = col;
             }
 
@@ -1264,7 +1264,7 @@ std::string getBuiltinGWLibSource() {
 
         // === audio ===
         raw {
-            // @delang_link winmm
+            // @eris_link winmm
             #include <windows.h>
             #include <mmsystem.h>
             #include <cmath>
@@ -1960,8 +1960,8 @@ std::string getBuiltinGWLibSource() {
             #include <cstdint>
             #include <cstring>
 
-            #define TM_MAXW   256
-            #define TM_MAXH   256
+            #define TM_MAXW   512
+            #define TM_MAXH   512
             #define TM_TYPES   64
 
             struct TmState {
@@ -2027,6 +2027,11 @@ std::string getBuiltinGWLibSource() {
             int32_t tm_get_rows()   { return tm.rows; }
             int32_t tm_get_tile_w() { return tm.tile_w; }
             int32_t tm_get_tile_h() { return tm.tile_h; }
+                void    tm_set_tile_sz(int32_t tw, int32_t th) { if(tw>0) tm.tile_w=tw; if(th>0) tm.tile_h=th; }
+                void    tm_set_dims(int32_t c, int32_t r) {
+                    if(c>=1&&c<=TM_MAXW) tm.cols=c;
+                    if(r>=1&&r<=TM_MAXH) tm.rows=r;
+                }
             float   tm_get_cam_x()  { return tm.cam_x; }
             float   tm_get_cam_y()  { return tm.cam_y; }
 
@@ -2058,6 +2063,8 @@ std::string getBuiltinGWLibSource() {
         fn i tilemap_rows()   { ret tm_get_rows(); }
         fn i tilemap_tile_w() { ret tm_get_tile_w(); }
         fn i tilemap_tile_h() { ret tm_get_tile_h(); }
+        fn v tilemap_set_tile_size(i tw, i th) { tm_set_tile_sz(tw, th); }
+        fn v tilemap_set_dims(i cols, i rows)  { tm_set_dims(cols, rows); }
 
         fn f tilemap_cam_x() { ret tm_get_cam_x(); }
         fn f tilemap_cam_y() { ret tm_get_cam_y(); }
@@ -2334,6 +2341,30 @@ std::string getBuiltinGWLibSource() {
             i ty=y+(h-font_char_h(sc))/2;
             draw_text(tx,ty,label,sc,col_text);
         }
+        fn f ui_slider(i x, i y, i w, i h, f val, f min_v, f max_v, u col_bg, u col_fill) {
+            f cur = val;
+            chk(cur lt min_v) { cur = min_v; }
+            chk(cur gt max_v) { cur = max_v; }
+
+            b hov = ui_hovered(x, y, w, h);
+            b held = input_mouse_held(MouseBtn.BTN_LEFT);
+
+            chk(hov and held) {
+                f nx = cast(f)(input_mouse_x() - x) / cast(f)w;
+                chk(nx lt 0.0) { nx = 0.0; }
+                chk(nx gt 1.0) { nx = 1.0; }
+                cur = min_v + nx * (max_v - min_v);
+            }
+
+            f t = (cur - min_v) / (max_v - min_v);
+            draw_rect_fill(x, y, w, h, col_bg);
+            i fw = cast(i)(cast(f)w * t);
+            chk(fw gt w) { fw = w; }
+            chk(fw gt 0) { draw_rect_fill(x, y, fw, h, col_fill); }
+            draw_rect(x, y, w, h, color_darken(col_fill, 0.3));
+
+            ret cur;
+        }
 
         // === timers ===
         raw {
@@ -2560,5 +2591,401 @@ std::string getBuiltinGWLibSource() {
                 k++;
             }
         }
-    )DELANG_GWLIB";
+
+        // === procgen ===
+
+        raw {
+            // ---- heightmap ----
+            static float    tg_hmap[256*256];
+            static int32_t  tg_hcols = 0, tg_hrows = 0;
+
+            void  tg_set_dims(int c,int r){ tg_hcols=c; tg_hrows=r; }
+            void  tg_set_h(int c,int r,float v){
+                if(c>=0&&c<tg_hcols&&r>=0&&r<tg_hrows) tg_hmap[r*tg_hcols+c]=v;
+            }
+            float tg_get_h(int c,int r){
+                if(c<0||c>=tg_hcols||r<0||r>=tg_hrows) return 0.0f;
+                return tg_hmap[r*tg_hcols+c];
+            }
+            void tg_normalize(){
+                int n=tg_hcols*tg_hrows; if(n<=0) return;
+                float mn=tg_hmap[0],mx=tg_hmap[0];
+                for(int k=1;k<n;k++){ if(tg_hmap[k]<mn)mn=tg_hmap[k]; if(tg_hmap[k]>mx)mx=tg_hmap[k]; }
+                float rng=mx-mn; if(rng<1e-7f)rng=1.0f;
+                for(int k=0;k<n;k++) tg_hmap[k]=(tg_hmap[k]-mn)/rng;
+            }
+            int32_t tg_majority4(int32_t a,int32_t b2,int32_t c2,int32_t d2){
+                int32_t v[4]={a,b2,c2,d2},best=v[0],bc=0;
+                for(int i=0;i<4;i++){ int ct=0; for(int j=0;j<4;j++) if(v[j]==v[i])ct++; if(ct>bc){bc=ct;best=v[i];} }
+                return best;
+            }
+
+            // ---- custom tilemap ----
+            static const int CTM_CAP=256*256;
+            static int32_t ctm_tp[CTM_CAP],ctm_vr[CTM_CAP],ctm_fl[CTM_CAP],ctm_da[CTM_CAP];
+            static int32_t ctm_nc=0,ctm_nr=0,ctm_tw=20,ctm_th=20;
+            static float   ctm_cx=0.0f,ctm_cy=0.0f;
+            // iterator state
+            static int32_t ctm_it_c=0,ctm_it_r=0,ctm_it_sw=0,ctm_it_sh=0;
+            static bool    ctm_it_started=false;
+
+            static bool    ctm_ok(int c,int r){ return c>=0&&c<ctm_nc&&r>=0&&r<ctm_nr; }
+            static int32_t ctm_ix(int c,int r){ return r*ctm_nc+c; }
+
+            void ctm_do_init(int c,int r,int tw,int th){
+                ctm_nc=c;ctm_nr=r;ctm_tw=tw;ctm_th=th;ctm_cx=0;ctm_cy=0;
+                int n=c*r; for(int k=0;k<n;k++){ctm_tp[k]=ctm_vr[k]=ctm_fl[k]=ctm_da[k]=0;}
+            }
+            void    ctm_do_set(int c,int r,int tp,int vr,int fl,int da){
+                if(!ctm_ok(c,r))return; int k=ctm_ix(c,r);
+                ctm_tp[k]=tp;ctm_vr[k]=vr;ctm_fl[k]=fl;ctm_da[k]=da;
+            }
+            int32_t ctm_gtp(int c,int r){ return ctm_ok(c,r)?ctm_tp[ctm_ix(c,r)]:0; }
+            int32_t ctm_gvr(int c,int r){ return ctm_ok(c,r)?ctm_vr[ctm_ix(c,r)]:0; }
+            int32_t ctm_gfl(int c,int r){ return ctm_ok(c,r)?ctm_fl[ctm_ix(c,r)]:0; }
+            int32_t ctm_gda(int c,int r){ return ctm_ok(c,r)?ctm_da[ctm_ix(c,r)]:0; }
+            void    ctm_stp(int c,int r,int v){ if(ctm_ok(c,r))ctm_tp[ctm_ix(c,r)]=v; }
+            void    ctm_svr(int c,int r,int v){ if(ctm_ok(c,r))ctm_vr[ctm_ix(c,r)]=v; }
+            void    ctm_sfl(int c,int r,int v){ if(ctm_ok(c,r))ctm_fl[ctm_ix(c,r)]=v; }
+            void    ctm_sda(int c,int r,int v){ if(ctm_ok(c,r))ctm_da[ctm_ix(c,r)]=v; }
+            void    ctm_cam(float x,float y){ ctm_cx=x; ctm_cy=y; }
+            float   ctm_gcx(){ return ctm_cx; }
+            float   ctm_gcy(){ return ctm_cy; }
+            int32_t ctm_cols(){ return ctm_nc; }
+            int32_t ctm_rows(){ return ctm_nr; }
+            int32_t ctm_gtw() { return ctm_tw; }
+            int32_t ctm_gth() { return ctm_th; }
+            int32_t ctm_sx(int c){ return (int32_t)((float)c*(float)ctm_tw-ctm_cx); }
+            int32_t ctm_sy(int r){ return (int32_t)((float)r*(float)ctm_th-ctm_cy); }
+            bool    ctm_vis(int c,int r,int sw,int sh){
+                int32_t sx=(int32_t)((float)c*(float)ctm_tw-ctm_cx);
+                int32_t sy=(int32_t)((float)r*(float)ctm_th-ctm_cy);
+                return sx+ctm_tw>0&&sx<sw&&sy+ctm_th>0&&sy<sh;
+            }
+            int32_t ctm_wtc(float wx){ return (int32_t)(wx/(float)ctm_tw); }
+            int32_t ctm_wtr(float wy){ return (int32_t)(wy/(float)ctm_th); }
+            float   ctm_ttx(int c)   { return (float)c*(float)ctm_tw; }
+            float   ctm_tty(int r)   { return (float)r*(float)ctm_th; }
+
+            void ctm_fill_rect(int32_t c1, int32_t r1, int32_t c2, int32_t r2, int32_t tp, int32_t vr, int32_t fl, int32_t da) {
+                int32_t min_c = c1 < c2 ? c1 : c2;
+                int32_t max_c = c1 > c2 ? c1 : c2;
+                int32_t min_r = r1 < r2 ? r1 : r2;
+                int32_t max_r = r1 > r2 ? r1 : r2;
+                for (int32_t r = min_r; r <= max_r; r++) {
+                    for (int32_t c = min_c; c <= max_c; c++) {
+                        ctm_do_set(c, r, tp, vr, fl, da);
+                    }
+                }
+            }
+
+            void ctm_fill_circle(int32_t cx, int32_t cy, int32_t radius, int32_t tp, int32_t vr, int32_t fl, int32_t da) {
+                for (int32_t r = cy - radius; r <= cy + radius; r++) {
+                    for (int32_t c = cx - radius; c <= cx + radius; c++) {
+                        int32_t dx = c - cx;
+                        int32_t dy = r - cy;
+                        if (dx * dx + dy * dy <= radius * radius) {
+                            ctm_do_set(c, r, tp, vr, fl, da);
+                        }
+                    }
+                }
+            }
+
+            // iterator: begin scan of visible cells
+            void ctm_iter_begin(int sw, int sh){
+                ctm_it_sw=sw; ctm_it_sh=sh;
+                ctm_it_c=-1; ctm_it_r=0; ctm_it_started=true;
+            }
+            // advance to next visible cell; returns true while more remain
+            bool ctm_iter_next(){
+                if(!ctm_it_started) return false;
+                while(true){
+                    ctm_it_c++;
+                    if(ctm_it_c>=ctm_nc){ ctm_it_c=0; ctm_it_r++; }
+                    if(ctm_it_r>=ctm_nr){ ctm_it_started=false; return false; }
+                    if(ctm_vis(ctm_it_c,ctm_it_r,ctm_it_sw,ctm_it_sh)) return true;
+                }
+            }
+            int32_t ctm_ic()  { return ctm_it_c; }
+            int32_t ctm_ir()  { return ctm_it_r; }
+            int32_t ctm_isx() { return ctm_sx(ctm_it_c); }
+            int32_t ctm_isy() { return ctm_sy(ctm_it_r); }
+            int32_t ctm_itp() { return ctm_gtp(ctm_it_c,ctm_it_r); }
+            int32_t ctm_ivr() { return ctm_gvr(ctm_it_c,ctm_it_r); }
+            int32_t ctm_ifl() { return ctm_gfl(ctm_it_c,ctm_it_r); }
+            int32_t ctm_ida() { return ctm_gda(ctm_it_c,ctm_it_r); }
+
+            // ---- dungeon ----
+            static const int DG_CAP=64;
+            struct DgRoom { int32_t x,y,w,h; };
+            static DgRoom  dg_rm[64];
+            static int32_t dg_rct=0,dg_mc=0,dg_mr=0,dg_flr=0,dg_wll=1;
+
+            void    dg_init(int c,int r,int fl,int wl){ dg_mc=c;dg_mr=r;dg_flr=fl;dg_wll=wl;dg_rct=0; }
+            int32_t dg_mc_get()  { return dg_mc; }
+            int32_t dg_mr_get()  { return dg_mr; }
+            int32_t dg_flr_get() { return dg_flr; }
+            int32_t dg_rct_get() { return dg_rct; }
+            int32_t dg_rx(int k) { return k>=0&&k<dg_rct?dg_rm[k].x:0; }
+            int32_t dg_ry(int k) { return k>=0&&k<dg_rct?dg_rm[k].y:0; }
+            int32_t dg_rw(int k) { return k>=0&&k<dg_rct?dg_rm[k].w:0; }
+            int32_t dg_rh(int k) { return k>=0&&k<dg_rct?dg_rm[k].h:0; }
+            bool    dg_overlap(int ax,int ay,int aw,int ah,int bx,int by,int bw,int bh){
+                return ax-1<bx+bw&&ax+aw+1>bx&&ay-1<by+bh&&ay+ah+1>by;
+            }
+            bool dg_try(int x,int y,int w,int h){
+                if(x<1||y<1||x+w>=dg_mc-1||y+h>=dg_mr-1) return false;
+                if(dg_rct>=DG_CAP) return false;
+                for(int k=0;k<dg_rct;k++)
+                    if(dg_overlap(x,y,w,h,dg_rm[k].x,dg_rm[k].y,dg_rm[k].w,dg_rm[k].h)) return false;
+                dg_rm[dg_rct++]={x,y,w,h}; return true;
+            }
+        }
+
+        // ---- Heightmap ----
+
+        fn v tilegen_heightmap(i cols, i rows, f scale, i oct, f lac, f gain, f ox, f oy) {
+            tg_set_dims(cols, rows);
+            i row = 0;
+            lp (row lt rows) {
+                i col = 0;
+                lp (col lt cols) {
+                    tg_set_h(col, row, fnoise2((ox + cast(f)col)*scale, (oy + cast(f)row)*scale, oct, lac, gain));
+                    col++;
+                }
+                row++;
+            }
+            tg_normalize();
+        }
+
+        fn f tilegen_height_at(i col, i row) { ret tg_get_h(col, row); }
+
+        fn v tilegen_apply(f[] thresholds, i[] tile_ids) {
+            i rows = tilemap_rows();
+            i cols = tilemap_cols();
+            i row = 0;
+            lp (row lt rows) {
+                i col = 0;
+                lp (col lt cols) {
+                    f hv = tg_get_h(col, row);
+                    i tid = tile_ids[arr_size(tile_ids) - 1];
+                    i k = 0;
+                    lp (k lt arr_size(thresholds)) {
+                        chk (hv lt thresholds[k]) { tid = tile_ids[k]; brk; }
+                        k++;
+                    }
+                    tilemap_set(col, row, tid);
+                    col++;
+                }
+                row++;
+            }
+        }
+
+        fn v tilegen_smooth_majority(i passes) {
+            i cols = tilemap_cols();
+            i rows = tilemap_rows();
+            i pass = 0;
+            lp (pass lt passes) {
+                i row = 1;
+                lp (row lt rows - 1) {
+                    i col = 1;
+                    lp (col lt cols - 1) {
+                        i tn = tilemap_get(col, row-1);
+                        i ts = tilemap_get(col, row+1);
+                        i te = tilemap_get(col+1, row);
+                        i tw = tilemap_get(col-1, row);
+                        tilemap_set(col, row, tg_majority4(tn, ts, te, tw));
+                        col++;
+                    }
+                    row++;
+                }
+                pass++;
+            }
+        }
+
+        fn v tilegen_smooth_cellular(i passes, i birth, i death_lim, i solid_id, i empty_id) {
+            i cols = tilemap_cols();
+            i rows = tilemap_rows();
+            i pass = 0;
+            lp (pass lt passes) {
+                i row = 1;
+                lp (row lt rows - 1) {
+                    i col = 1;
+                    lp (col lt cols - 1) {
+                        i nsolid = 0;
+                        i dr = -1;
+                        lp (dr lte 1) {
+                            i dc = -1;
+                            lp (dc lte 1) {
+                                chk (not (dr eq 0 and dc eq 0)) {
+                                    chk (tilemap_get(col+dc, row+dr) eq solid_id) { nsolid++; }
+                                }
+                                dc++;
+                            }
+                            dr++;
+                        }
+                        i cur = tilemap_get(col, row);
+                        chk (cur eq solid_id) { chk (nsolid lt death_lim) { tilemap_set(col, row, empty_id); } }
+                        el                    { chk (nsolid gte birth)    { tilemap_set(col, row, solid_id); } }
+                        col++;
+                    }
+                    row++;
+                }
+                pass++;
+            }
+        }
+
+        fn i tilegen_neighbor_flags(i col, i row, i match_id) {
+            i flg = 0;
+            chk (tilemap_get(col,   row-1) eq match_id) { flg = flg bor 1;   }
+            chk (tilemap_get(col,   row+1) eq match_id) { flg = flg bor 2;   }
+            chk (tilemap_get(col+1, row  ) eq match_id) { flg = flg bor 4;   }
+            chk (tilemap_get(col-1, row  ) eq match_id) { flg = flg bor 8;   }
+            chk (tilemap_get(col+1, row-1) eq match_id) { flg = flg bor 16;  }
+            chk (tilemap_get(col+1, row+1) eq match_id) { flg = flg bor 32;  }
+            chk (tilemap_get(col-1, row+1) eq match_id) { flg = flg bor 64;  }
+            chk (tilemap_get(col-1, row-1) eq match_id) { flg = flg bor 128; }
+            ret flg;
+        }
+
+        fn i tilegen_neighbor_count(i col, i row, i match_id) {
+            i num = 0;
+            chk (tilemap_get(col,   row-1) eq match_id) { num++; }
+            chk (tilemap_get(col,   row+1) eq match_id) { num++; }
+            chk (tilemap_get(col+1, row  ) eq match_id) { num++; }
+            chk (tilemap_get(col-1, row  ) eq match_id) { num++; }
+            ret num;
+        }
+
+        // ---- Dungeon ----
+
+        fn v dungeon_init(i cols, i rows, i floor_id, i wall_id) {
+            dg_init(cols, rows, floor_id, wall_id);
+            i row = 0;
+            lp (row lt rows) {
+                i col = 0;
+                lp (col lt cols) { tilemap_set(col, row, wall_id); col++; }
+                row++;
+            }
+        }
+
+        fn v dungeon_gen(i max_rooms, i min_sz, i max_sz) {
+            i sz_range = max_sz - min_sz + 1;
+            i attempts = max_rooms * 5;
+            i atmp = 0;
+            lp (atmp lt attempts) {
+                i rw = min_sz + rng_int(sz_range);
+                i rh = min_sz + rng_int(sz_range);
+                i xrange = dg_mc_get() - rw - 2;
+                i yrange = dg_mr_get() - rh - 2;
+                chk (xrange gt 0 and yrange gt 0) {
+                    i rx = 1 + rng_int(xrange);
+                    i ry = 1 + rng_int(yrange);
+                    chk (dg_try(rx, ry, rw, rh)) {
+                        i rr = ry;
+                        lp (rr lt ry + rh) {
+                            i rc = rx;
+                            lp (rc lt rx + rw) { tilemap_set(rc, rr, dg_flr_get()); rc++; }
+                            rr++;
+                        }
+                    }
+                }
+                atmp++;
+            }
+        }
+
+        fn v dungeon_connect() {
+            i num = dg_rct_get();
+            i k = 0;
+            lp (k lt num - 1) {
+                i ax = dg_rx(k)   + dg_rw(k)   / 2;
+                i ay = dg_ry(k)   + dg_rh(k)   / 2;
+                i bx = dg_rx(k+1) + dg_rw(k+1) / 2;
+                i by = dg_ry(k+1) + dg_rh(k+1) / 2;
+                i cx = ax;
+                lp (cx neq bx) { tilemap_set(cx, ay, dg_flr_get()); chk (cx lt bx) { cx++; } el { cx--; } }
+                i cy = ay;
+                lp (cy neq by) { tilemap_set(bx, cy, dg_flr_get()); chk (cy lt by) { cy++; } el { cy--; } }
+                tilemap_set(bx, by, dg_flr_get());
+                k++;
+            }
+        }
+
+        fn i dungeon_room_count() { ret dg_rct_get(); }
+        fn i dungeon_room_x(i k)  { ret dg_rx(k); }
+        fn i dungeon_room_y(i k)  { ret dg_ry(k); }
+        fn i dungeon_room_w(i k)  { ret dg_rw(k); }
+        fn i dungeon_room_h(i k)  { ret dg_rh(k); }
+        fn i dungeon_start_col()  { chk (dg_rct_get() gt 0) { ret dg_rx(0) + dg_rw(0)/2; } ret 0; }
+        fn i dungeon_start_row()  { chk (dg_rct_get() gt 0) { ret dg_ry(0) + dg_rh(0)/2; } ret 0; }
+        fn i dungeon_end_col()    { i n = dg_rct_get(); chk (n gt 0) { ret dg_rx(n-1) + dg_rw(n-1)/2; } ret 0; }
+        fn i dungeon_end_row()    { i n = dg_rct_get(); chk (n gt 0) { ret dg_ry(n-1) + dg_rh(n-1)/2; } ret 0; }
+
+        // ---- Custom Tilemap ----
+        //
+        // Each cell holds: type, variant, flags (bitfield), data
+        // Draw by starting an iterator, then looping until ctilemap_next() returns false.
+        // Inside the loop, use ctilemap_cur_* to get the current cell's info and
+        // draw it with any draw_* primitives you like.
+
+        fn v ctilemap_init(i cols, i rows, i tile_w, i tile_h) { ctm_do_init(cols, rows, tile_w, tile_h); }
+
+        fn v ctilemap_set(i col, i row, i typ, i variant, i flags, i dat) {
+            ctm_do_set(col, row, typ, variant, flags, dat);
+        }
+        fn i ctilemap_get_type(i col, i row)    { ret ctm_gtp(col, row); }
+        fn i ctilemap_get_variant(i col, i row) { ret ctm_gvr(col, row); }
+        fn i ctilemap_get_flags(i col, i row)   { ret ctm_gfl(col, row); }
+        fn i ctilemap_get_data(i col, i row)    { ret ctm_gda(col, row); }
+        fn v ctilemap_set_type(i col, i row, i val)    { ctm_stp(col, row, val); }
+        fn v ctilemap_set_variant(i col, i row, i val) { ctm_svr(col, row, val); }
+        fn v ctilemap_set_flags(i col, i row, i val)   { ctm_sfl(col, row, val); }
+        fn v ctilemap_set_data(i col, i row, i val)    { ctm_sda(col, row, val); }
+        fn v ctilemap_fill_rect(i c1, i r1, i c2, i r2, i typ, i variant, i flags, i dat) {
+            ctm_fill_rect(c1, r1, c2, r2, typ, variant, flags, dat);
+        }
+        fn v ctilemap_fill_circle(i cx, i cy, i radius, i typ, i variant, i flags, i dat) {
+            ctm_fill_circle(cx, cy, radius, typ, variant, flags, dat);
+        }
+
+        fn b ctilemap_has_flag(i col, i row, i bit) { ret (ctm_gfl(col, row) bnd bit) neq 0; }
+        fn v ctilemap_set_flag(i col, i row, i bit) { ctm_sfl(col, row, ctm_gfl(col, row) bor bit); }
+        fn v ctilemap_clear_flag(i col, i row, i bit) { ctm_sfl(col, row, ctm_gfl(col, row) bnd (bnot bit)); }
+        fn v ctilemap_toggle_flag(i col, i row, i bit) { ctm_sfl(col, row, ctm_gfl(col, row) bxor bit); }
+
+        fn v ctilemap_cam(f wx, f wy)                     { ctm_cam(wx, wy); }
+        fn v ctilemap_cam_centre(f wx, f wy, i sw, i sh)  { ctm_cam(wx - cast(f)sw*0.5, wy - cast(f)sh*0.5); }
+        fn f ctilemap_cam_x()   { ret ctm_gcx(); }
+        fn f ctilemap_cam_y()   { ret ctm_gcy(); }
+        fn i ctilemap_cols()    { ret ctm_cols(); }
+        fn i ctilemap_rows()    { ret ctm_rows(); }
+        fn i ctilemap_tile_w()  { ret ctm_gtw(); }
+        fn i ctilemap_tile_h()  { ret ctm_gth(); }
+        fn i ctilemap_screen_x(i col) { ret ctm_sx(col); }
+        fn i ctilemap_screen_y(i row) { ret ctm_sy(row); }
+        fn b ctilemap_visible(i col, i row, i sw, i sh) { ret ctm_vis(col, row, sw, sh); }
+        fn i ctilemap_world_to_col(f wx) { ret ctm_wtc(wx); }
+        fn i ctilemap_world_to_row(f wy) { ret ctm_wtr(wy); }
+        fn f ctilemap_tile_to_wx(i col)  { ret ctm_ttx(col); }
+        fn f ctilemap_tile_to_wy(i row)  { ret ctm_tty(row); }
+
+        // Iterator — draw loop pattern:
+        //   ctilemap_iter_begin(screen_w, screen_h);
+        //   lp (ctilemap_iter_next()) {
+        //       i sx = ctilemap_cur_sx();  i sy = ctilemap_cur_sy();
+        //       i tw = ctilemap_tile_w();  i th = ctilemap_tile_h();
+        //       i typ = ctilemap_cur_type();
+        //       // draw based on typ using any draw_* primitives
+        //   }
+        fn v ctilemap_iter_begin(i sw, i sh) { ctm_iter_begin(sw, sh); }
+        fn b ctilemap_iter_next()            { ret ctm_iter_next(); }
+        fn i ctilemap_cur_col()     { ret ctm_ic(); }
+        fn i ctilemap_cur_row()     { ret ctm_ir(); }
+        fn i ctilemap_cur_sx()      { ret ctm_isx(); }
+        fn i ctilemap_cur_sy()      { ret ctm_isy(); }
+        fn i ctilemap_cur_type()    { ret ctm_itp(); }
+        fn i ctilemap_cur_variant() { ret ctm_ivr(); }
+        fn i ctilemap_cur_flags()   { ret ctm_ifl(); }
+        fn i ctilemap_cur_data()    { ret ctm_ida(); }
+    )ERIS_GWLIB";
 }
