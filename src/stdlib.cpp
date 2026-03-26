@@ -1,9 +1,9 @@
 #include "stdlib.hpp"
 
 std::string getBuiltinPreamble() {
-    return R"DELANG_STDLIB(
+    return R"ERIS_STDLIB(
         // ============================================================
-        //  DeLang Built-in Standard Library
+        //  Eris Built-in Standard Library
         //  Auto-injected — do not edit this section manually.
         //  Modules: math, vec2, vec3, physics2d, time, rng, fileio
         // ============================================================
@@ -245,7 +245,7 @@ std::string getBuiltinPreamble() {
         static bool de_nearly_eq(long double a, long double b, long double eps) { return de_abso(a - b) <= eps; }
         static bool de_nearly_zero(long double x, long double eps) { return de_abso(x) <= eps; }
 
-        // DeLang-callable wrappers (match .de function names exactly).
+        // Eris-callable wrappers.
         // inline (not static) so these definitions win over any std:: names
         // pulled in by user raw{} blocks that re-include <cmath> etc.
         inline long double pi()       { return de_pi(); }
@@ -697,7 +697,7 @@ std::string getBuiltinPreamble() {
             return rv < 0 ? -rv : rv;
         }
 
-        // DeLang wrappers
+        // Eris wrappers
         static float   time_ms()          { return de_time_ms(); }
         static float   time_sec()         { return de_time_ms() / 1000.0f; }
         static void    time_init()        { de_time_init(); }
@@ -902,7 +902,7 @@ std::string getBuiltinPreamble() {
             return !f.bad();
         }
 
-        // DeLang-callable wrappers
+        // Eris-callable wrappers
         static void        save_set_i(std::string key, int32_t val)            { de_save_set_i(key, val); }
         static void        save_set_f(std::string key, float val)              { de_save_set_f(key, val); }
         static void        save_set_s(std::string key, std::string val)        { de_save_set_s(key, val); }
@@ -1543,5 +1543,5 @@ std::string getBuiltinPreamble() {
             long double sx=denom<0.0L?1.0L:-1.0L;
             return {true,t,pl.nx*sx,pl.ny*sx,pl.nz*sx};
         }
-    )DELANG_STDLIB";
+    )ERIS_STDLIB";
 }

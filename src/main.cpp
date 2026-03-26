@@ -13,13 +13,13 @@ static std::string findCompiler() {
 }
 
 // ============================================================
-//  Scan generated C++ for // @delang_link <lib> pragmas.
+//  Scan generated C++ for // @eris_link <lib> pragmas.
 //  These are emitted by raw{} blocks to request linker flags
-//  without the DeLang program needing to know the host system.
+//  without the Eris program needing to know the host system.
 //
 //  Example inside a raw{} block:
-//    // @delang_link X11
-//    // @delang_link m
+//    // @eris_link X11
+//    // @eris_link m
 // ============================================================
 
 static std::string trimRight(std::string s) {
@@ -33,14 +33,14 @@ static std::string extractLinkFlags(const std::string& cpp) {
     std::istringstream ss(cpp);
     std::string line;
     while (std::getline(ss, line)) {
-        size_t pos = line.find("// @delang_link ");
+        size_t pos = line.find("// @eris_link ");
         if (pos != std::string::npos) {
-            std::string lib = trimRight(line.substr(pos + 16));
+            std::string lib = trimRight(line.substr(pos + 14));
             if (!lib.empty()) flags += " -l" + lib;
         }
-        pos = line.find("// @delang_cflag ");
+        pos = line.find("// @eris_cflag ");
         if (pos != std::string::npos) {
-            std::string flag = trimRight(line.substr(pos + 17));
+            std::string flag = trimRight(line.substr(pos + 15));
             if (!flag.empty()) flags += " " + flag;
         }
     }
@@ -49,15 +49,15 @@ static std::string extractLinkFlags(const std::string& cpp) {
 
 int main(int argc, char* argv[]) {
     if (argc < 2) {
-        std::cerr << "Usage: delang <file.de> [--emit] [--windows] [-o <output>]\n"
+        std::cerr << "Usage: eris <file.ers> [--emit] [--windows] [-o <output>]\n"
                   << "  --emit      Print generated C++ to stdout (no compile)\n"
                   << "  --windows   Target Windows (uses gwlib instead of glib)\n"
-                  << "  -o <n>      Set output binary name (default: de_run)\n";
+                  << "  -o <n>      Set output binary name (default: eris_run)\n";
         return 1;
     }
 
     std::string sourceFile;
-    std::string outputBinary = "de_run";
+    std::string outputBinary = "eris_run";
     bool        emitOnly     = false;
 
     bool targetWindows = false;
@@ -152,8 +152,8 @@ int main(int argc, char* argv[]) {
             std::cerr << "Built: " << outputBinary << "\n";
         }
     } else {
-        std::cerr << "\nDeLang Error: Compiler failed on transpiled code.\n";
-        std::cerr << "Tip: run 'delang " << sourceFile
+        std::cerr << "\nEris Error: Compiler failed on transpiled code.\n";
+        std::cerr << "Tip: run 'eris " << sourceFile
                   << " --emit' to inspect the generated C++.\n";
         if (!linkFlags.empty())
             std::cerr << "     Link flags used:" << linkFlags << "\n";

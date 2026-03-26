@@ -54,7 +54,7 @@ std::unique_ptr<ProgramNode> Parser::parse() {
     // audio, noise, tween, tilemap) before the user's program.
     // Uses the same sub-parser path as 'add', so enums, consts and
     // functions all land in program->globals exactly as if the user
-    // had written 'add "window.de"; add "draw.de"; ...'
+    // had written 'add "window.ers"; add "draw.ers"; ...'
     if (!includedFiles->count("__glib__")) {
         includedFiles->insert("__glib__");
         std::string glibSrc = targetWindows ? getBuiltinGWLibSource() : getBuiltinGLibSource();
