@@ -62,11 +62,11 @@ Eris is purpose-built for games. A complete game library is baked directly into 
 
 ```bash
 # Linux (preferred)
-clang++ -std=c++26 -O2 -Wall -Wno-unused-variable -Wno-unused-function \
+clang++ -std=c++26 -O2 -Wall -Wno-unused-variable -Wno-unused-function
     main.cpp lexer.cpp parser.cpp stdlib.cpp glib.cpp gwlib.cpp -o eris
 
 # Linux (g++ fallback)
-g++ -std=c++20 -O2 -Wall -Wno-unused-variable -Wno-unused-function \
+g++ -std=c++20 -O2 -Wall -Wno-unused-variable -Wno-unused-function
     main.cpp lexer.cpp parser.cpp stdlib.cpp glib.cpp gwlib.cpp -o eris
 ```
 
