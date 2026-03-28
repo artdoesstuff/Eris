@@ -2,13 +2,13 @@
     "name": "DeLang",
     "contributes": {
         "languages": [{
-            "id": "de",
-            "extensions": [".de"],
+            "id": "ers",
+            "extensions": [".ers"],
             "configuration": "./config.json"
         }],
         "grammars": [{
-            "language": "de",
-            "scopeName": "source.de",
+            "language": "ers",
+            "scopeName": "source.ers",
             "path": "./Syntaxes/delang.tmLanguage.json"
         }]
     }

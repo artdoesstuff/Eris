@@ -40,6 +40,11 @@ std::string VarDeclNode::toCPP() const {
     return prefix + cppType + " " + identifier + outExpr + ";\n";
 }
 
+void Parser::error(const std::string& message) {
+    hadError = true;
+    if (!quiet) std::cerr << "Parser Error at line " << peek().line << ": " << message << "\n";
+}
+
 Parser::Parser(std::vector<Token> tokens, std::set<std::string>* included,
                std::map<std::string, std::set<std::string>>* feMap, bool targetWindows)
     : tokens(std::move(tokens)),
@@ -270,7 +275,7 @@ std::unique_ptr<ASTNode> Parser::declaration() {
         throw std::runtime_error("Unexpected token '" + peek().value + "'.");
 
     } catch (const std::runtime_error& err) {
-        std::cerr << "Parser Error at line " << peek().line << ": " << err.what() << "\n";
+        if (!quiet) std::cerr << "Parser Error at line " << peek().line << ": " << err.what() << "\n";
         hadError = true;
         synchronize();
         return nullptr;

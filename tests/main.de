@@ -1,7 +1,0 @@
-add "b_glib/window.de";
-
-win_open(800, 600, "Win");
-lp(win_is_open()) {
-    lp(win_poll()) { chk(win_ev_kind() eq EvKind.EV_QUIT) { win_close(); } }
-    win_present();
-}

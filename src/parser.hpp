@@ -482,6 +482,8 @@ struct ProgramNode : public ASTNode {
 
 class Parser {
 public:
+    bool quiet = false;
+
     explicit Parser(std::vector<Token> tokens, std::set<std::string>* included = nullptr,
                     std::map<std::string, std::set<std::string>>* feMap = nullptr,
                     bool targetWindows = false);
@@ -525,6 +527,7 @@ private:
     std::unique_ptr<ExprNode> parseFactor();
     std::unique_ptr<ExprNode> parsePrimary();
 
+    void error(const std::string& message);
     bool  isAtEnd()    const;
     Token peek()       const;
     Token previous()   const;
