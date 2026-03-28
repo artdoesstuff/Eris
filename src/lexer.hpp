@@ -52,6 +52,9 @@ struct Token {
 
 class Lexer {
 public:
+    bool hadError = false;
+    bool quiet = false;
+
     explicit Lexer(std::string source);
     std::vector<Token> tokenize();
 
@@ -61,7 +64,6 @@ private:
     int         line;
     int         column;
     std::vector<Token> tokens;
-    bool hadError = false;
 
     std::unordered_map<std::string, TokenType> keywords;
 

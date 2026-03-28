@@ -1,0 +1,725 @@
+// ============================================================
+//  Limitless  —  Management Idle Incremental
+//  Built with Eris + bignum.ers
+//
+//  Resources:  Energy, Matter, Knowledge, Influence, Void
+//  Buildings:  Each produces a resource per second,
+//              cost scales by 1.15x per owned.
+//  Upgrades:   Flat multipliers, each unlocks at a threshold.
+//  Prestige:   "Collapse" once Energy reaches a milestone;
+//              resets buildings but grants Void shards that
+//              permanently boost all production.
+//
+//  Layout (1280x720):
+//    Left  (840px): resource readouts + building grid
+//    Right (440px): tab panel — BUILDINGS | UPGRADES | STATS
+//  Bottom bar: prestige button when available
+// ============================================================
+
+add "bignum.ers";
+
+// ── Raw C++ state (arrays too large for Eris struct arrays) ──
+raw {
+    #include <cstring>
+    #include <cstdio>
+    #include <string>
+
+    // ─── Constants ─────────────────────────────────────────
+    static const int NUM_RES  = 5;   // Energy Matter Knowledge Influence Void
+    static const int NUM_BLD  = 20;  // 4 buildings per resource type
+    static const int NUM_UPG  = 40;  // 8 upgrades per resource type
+
+    // ─── Names ─────────────────────────────────────────────
+    static const char* RES_NAME[5] = {
+        "Energy","Matter","Knowledge","Influence","Void"
+    };
+    static const char* RES_ICON[5] = { "⚡","⚙","📖","👁","🌀" };
+    static const char* BLD_NAME[20] = {
+        // Energy
+        "Reactor","Power Grid","Fusion Core","Dyson Node",
+        // Matter
+        "Mine","Fabricator","Assembler","Nanoforge",
+        // Knowledge
+        "Library","Lab","Think Tank","Singularity Hub",
+        // Influence
+        "Town Hall","Embassy","Nexus","Shadow Council",
+        // Void
+        "Rift Tap","Void Siphon","Null Engine","Abyss Core"
+    };
+    static const char* UPG_NAME[40] = {
+        // Energy (8)
+        "Better Coils","Plasma Boost","Quantum Flux","Arc Surge",
+        "Solar Amp","Dark Capacitor","Entropy Lens","Infinity Loop",
+        // Matter (8)
+        "Alloy Tools","Nano Drills","Phase Extractor","Matter Wave",
+        "Dense Core","Fractal Mine","Void Ore","Crystal Matrix",
+        // Knowledge (8)
+        "Fast Readers","Neural Link","Idea Engine","Mind Upload",
+        "Thought Forge","Echo Archive","Psi Resonance","Omega Codex",
+        // Influence (8)
+        "Charisma","Propaganda","Hidden Hand","Mass Beacon",
+        "Cult of Mind","Reality Hack","Timeline Nudge","Fate Weaver",
+        // Void (8)
+        "Rift Lens","Null Tap","Dark Fold","Void Surge",
+        "Entropy Drain","Oblivion Feed","Chaos Amp","The Singularity"
+    };
+
+    // ─── Game state ────────────────────────────────────────
+    static BigNum gs_res    [NUM_RES];   // current resource amounts
+    static BigNum gs_res_cap[NUM_RES];   // soft cap (display only)
+    static BigNum gs_bld_cnt[NUM_BLD];   // owned count
+    static BigNum gs_bld_cost[NUM_BLD];  // current cost
+    static bool   gs_upg_bought[NUM_UPG];
+    static bool   gs_upg_visible[NUM_UPG];
+
+    static BigNum gs_void_shards;        // prestige currency
+    static int32_t gs_prestige_count = 0;
+    static bool   gs_prestige_available = false;
+
+    static double gs_tick_acc = 0.0;     // sub-second accumulator
+
+    // ─── Base production per building (per second, base) ───
+    // Indexed [bld] → resource index
+    static const int BLD_RES[20] = {
+        0,0,0,0,  1,1,1,1,  2,2,2,2,  3,3,3,3,  4,4,4,4
+    };
+    // Base production values (doubles, scaled by BigNum later)
+    static const double BLD_BASE_PROD[20] = {
+        1.0, 5.0, 25.0, 200.0,
+        1.0, 5.0, 25.0, 200.0,
+        1.0, 5.0, 25.0, 200.0,
+        1.0, 5.0, 25.0, 200.0,
+        0.5, 2.5, 12.5, 100.0
+    };
+    // Base buy cost
+    static const double BLD_BASE_COST_D[20] = {
+        10.0, 100.0, 1000.0, 25000.0,
+        10.0, 100.0, 1000.0, 25000.0,
+        10.0, 100.0, 1000.0, 25000.0,
+        10.0, 100.0, 1000.0, 25000.0,
+        50.0, 500.0, 5000.0, 50000.0
+    };
+    // Which resource the building costs
+    static const int BLD_COST_RES[20] = {
+        0,0,0,0,  1,1,1,1,  2,2,2,2,  3,3,3,3,  4,4,4,4
+    };
+
+    // Upgrade unlocks: at how many of which building
+    // upg_unlock_bld[u] = building index, upg_unlock_cnt[u] = count needed
+    static const int    UPG_UNLOCK_BLD[40] = {
+        0,0,0,1,  1,2,2,3,   // energy upgrades unlock at various buildings
+        4,4,4,5,  5,6,6,7,
+        8,8,8,9,  9,10,10,11,
+        12,12,12,13, 13,14,14,15,
+        16,16,16,17, 17,18,18,19
+    };
+    static const double UPG_UNLOCK_CNT[40] = {
+        1,5,10,1,  5,1,5,1,
+        1,5,10,1,  5,1,5,1,
+        1,5,10,1,  5,1,5,1,
+        1,5,10,1,  5,1,5,1,
+        1,5,10,1,  5,1,5,1
+    };
+    // Multiplier granted (applies to the resource type)
+    static const double UPG_MULT[40] = {
+        2.0,2.0,2.0,2.0, 2.0,2.0,2.0,3.0,
+        2.0,2.0,2.0,2.0, 2.0,2.0,2.0,3.0,
+        2.0,2.0,2.0,2.0, 2.0,2.0,2.0,3.0,
+        2.0,2.0,2.0,2.0, 2.0,2.0,2.0,3.0,
+        2.0,2.0,2.0,2.0, 2.0,2.0,2.0,4.0
+    };
+
+    // Cost of each upgrade (resource index same as BLD_RES group)
+    static const int    UPG_COST_RES[40] = {
+        0,0,0,0, 0,0,0,0,
+        1,1,1,1, 1,1,1,1,
+        2,2,2,2, 2,2,2,2,
+        3,3,3,3, 3,3,3,3,
+        4,4,4,4, 4,4,4,4
+    };
+    static const double UPG_COST_D[40] = {
+        50,200,1000,500,  2000,5000,20000,1e6,
+        50,200,1000,500,  2000,5000,20000,1e6,
+        50,200,1000,500,  2000,5000,20000,1e6,
+        50,200,1000,500,  2000,5000,20000,1e6,
+        250,1000,5000,2500, 10000,25000,1e5,5e6
+    };
+
+    // ─── Computed production rate (rebuilt each tick) ───────
+    static BigNum gs_prod_rate[NUM_RES]; // per second
+
+    // ─── Prestige threshold: need 10^(15 + prestige*5) Energy
+    static BigNum gs_prestige_threshold;
+
+    // ─── Helpers ────────────────────────────────────────────
+    double gs_get_upg_mult(int res) {
+        double m = 1.0;
+        for (int u = 0; u < NUM_UPG; u++) {
+            if (!gs_upg_bought[u]) continue;
+            int r = UPG_COST_RES[u];
+            if (r == res) m *= UPG_MULT[u];
+        }
+        return m;
+    }
+
+    // Void shard bonus: each shard gives +2% to all production
+    double gs_void_bonus() {
+        double shards = bn_to_d(gs_void_shards);
+        return 1.0 + shards * 0.02;
+    }
+
+    void gs_rebuild_prod() {
+        double vb = gs_void_bonus();
+        for (int r = 0; r < NUM_RES; r++) {
+            gs_prod_rate[r] = bn_from_d(0.0);
+        }
+        for (int b = 0; b < NUM_BLD; b++) {
+            double cnt = bn_to_d(gs_bld_cnt[b]);
+            if (cnt <= 0.0) continue;
+            int r = BLD_RES[b];
+            double upg = gs_get_upg_mult(r);
+            double rate = BLD_BASE_PROD[b] * cnt * upg * vb;
+            gs_prod_rate[r] = bn_add(gs_prod_rate[r], bn_from_d(rate));
+        }
+    }
+
+    void gs_tick(double dt) {
+        gs_rebuild_prod();
+        for (int r = 0; r < NUM_RES; r++) {
+            BigNum gain = bn_mul_d(gs_prod_rate[r], dt);
+            gs_res[r]   = bn_add(gs_res[r], gain);
+        }
+        // Update upgrade visibility
+        for (int u = 0; u < NUM_UPG; u++) {
+            if (gs_upg_bought[u]) { gs_upg_visible[u] = false; continue; }
+            int b = UPG_UNLOCK_BLD[u];
+            double need = UPG_UNLOCK_CNT[u];
+            if (bn_to_d(gs_bld_cnt[b]) >= need) gs_upg_visible[u] = true;
+        }
+        // Prestige availability
+        gs_prestige_available = bn_gte(gs_res[0], gs_prestige_threshold);
+    }
+
+    void gs_buy_bld(int b) {
+        if (b < 0 || b >= NUM_BLD) return;
+        int r = BLD_COST_RES[b];
+        if (bn_lt(gs_res[r], gs_bld_cost[b])) return;
+        gs_res[r]   = bn_sub(gs_res[r], gs_bld_cost[b]);
+        gs_bld_cnt[b] = bn_add(gs_bld_cnt[b], bn_from_d(1.0));
+        // Cost *= 1.15
+        gs_bld_cost[b] = bn_mul_d(gs_bld_cost[b], 1.15);
+    }
+
+    void gs_buy_upg(int u) {
+        if (u < 0 || u >= NUM_UPG) return;
+        if (gs_upg_bought[u]) return;
+        int r = UPG_COST_RES[u];
+        BigNum cost = bn_from_d(UPG_COST_D[u]);
+        if (bn_lt(gs_res[r], cost)) return;
+        gs_res[r] = bn_sub(gs_res[r], cost);
+        gs_upg_bought[u] = true;
+    }
+
+    void gs_prestige() {
+        if (!gs_prestige_available) return;
+        // Award shards: log10(energy) / 10
+        double log_e = gs_res[0].e + std::log10(gs_res[0].m);
+        double shards_gained = log_e / 10.0;
+        if (shards_gained < 0.5) shards_gained = 0.5;
+        gs_void_shards = bn_add(gs_void_shards, bn_from_d(shards_gained));
+        gs_prestige_count++;
+
+        // Reset buildings and resources (keep Knowledge and Void, keep upgrades)
+        for (int r = 0; r < 4; r++) gs_res[r] = bn_from_d(0.0);
+        for (int b = 0; b < NUM_BLD; b++) {
+            gs_bld_cnt[b]  = bn_from_d(0.0);
+            gs_bld_cost[b] = bn_from_d(BLD_BASE_COST_D[b]);
+        }
+        // Reset non-void upgrades
+        for (int u = 0; u < 32; u++) gs_upg_bought[u] = false;
+
+        // Raise prestige threshold
+        double new_exp = 15.0 + (double)gs_prestige_count * 5.0;
+        gs_prestige_threshold = bn_make(1.0, (int64_t)new_exp);
+    }
+
+    void gs_init() {
+        for (int r = 0; r < NUM_RES; r++) gs_res[r]      = bn_from_d(0.0);
+        for (int r = 0; r < NUM_RES; r++) gs_prod_rate[r] = bn_from_d(0.0);
+        for (int b = 0; b < NUM_BLD; b++) gs_bld_cnt[b]  = bn_from_d(0.0);
+        for (int b = 0; b < NUM_BLD; b++) gs_bld_cost[b] = bn_from_d(BLD_BASE_COST_D[b]);
+        memset(gs_upg_bought,  0, sizeof(gs_upg_bought));
+        memset(gs_upg_visible, 0, sizeof(gs_upg_visible));
+        gs_void_shards = bn_from_d(0.0);
+        gs_prestige_threshold = bn_make(1.0, 15); // 10^15
+    }
+
+    // ─── Accessors for Eris ───────────────────────────────
+    BigNum  gs_get_res(int32_t r)         { return (r>=0&&r<5)?gs_res[r]:bn_from_d(0.0); }
+    BigNum  gs_get_prod(int32_t r)        { return (r>=0&&r<5)?gs_prod_rate[r]:bn_from_d(0.0); }
+    BigNum  gs_get_bld_cnt(int32_t b)     { return (b>=0&&b<20)?gs_bld_cnt[b]:bn_from_d(0.0); }
+    BigNum  gs_get_bld_cost(int32_t b)    { return (b>=0&&b<20)?gs_bld_cost[b]:bn_from_d(0.0); }
+    bool    gs_can_buy_bld(int32_t b)     { if(b<0||b>=20) return false; return bn_gte(gs_res[BLD_COST_RES[b]], gs_bld_cost[b]); }
+    bool    gs_can_buy_upg(int32_t u)     { if(u<0||u>=40) return false; BigNum c=bn_from_d(UPG_COST_D[u]); return bn_gte(gs_res[UPG_COST_RES[u]], c); }
+    bool    gs_is_upg_vis(int32_t u)      { return (u>=0&&u<40)?gs_upg_visible[u]:false; }
+    bool    gs_is_upg_bought(int32_t u)   { return (u>=0&&u<40)?gs_upg_bought[u]:false; }
+    bool    gs_prestige_avail()           { return gs_prestige_available; }
+    BigNum  gs_get_void_shards()          { return gs_void_shards; }
+    int32_t gs_get_prestige_count()       { return gs_prestige_count; }
+    BigNum  gs_get_prestige_thresh()      { return gs_prestige_threshold; }
+    const char* gs_res_name(int32_t r)    { return (r>=0&&r<5)?RES_NAME[r]:"?"; }
+    const char* gs_res_icon(int32_t r)    { return (r>=0&&r<5)?RES_ICON[r]:"?"; }
+    const char* gs_bld_name(int32_t b)    { return (b>=0&&b<20)?BLD_NAME[b]:"?"; }
+    const char* gs_upg_name(int32_t u)    { return (u>=0&&u<40)?UPG_NAME[u]:"?"; }
+    int32_t gs_bld_res(int32_t b)         { return (b>=0&&b<20)?BLD_RES[b]:0; }
+    int32_t gs_upg_cost_res(int32_t u)    { return (u>=0&&u<40)?UPG_COST_RES[u]:0; }
+    double  gs_upg_cost_d(int32_t u)      { return (u>=0&&u<40)?UPG_COST_D[u]:0.0; }
+    double  gs_upg_mult_d(int32_t u)      { return (u>=0&&u<40)?UPG_MULT[u]:1.0; }
+    void    gs_do_tick(double dt)         { gs_tick(dt); }
+    void    gs_do_buy_bld(int32_t b)      { gs_buy_bld(b); }
+    void    gs_do_buy_upg(int32_t u)      { gs_buy_upg(u); }
+    void    gs_do_prestige()              { gs_prestige(); }
+
+    // ─── Save / Load ────────────────────────────────────────
+    static void lim_save() {
+        FILE* fp = fopen("limitless.sav","w");
+        if (!fp) return;
+        fprintf(fp, "VER 3\n");
+        fprintf(fp, "PRESTIGE %d\n", gs_prestige_count);
+        fprintf(fp, "SHARDS %s\n", bn_save(gs_void_shards).c_str());
+        fprintf(fp, "THRESH %s\n", bn_save(gs_prestige_threshold).c_str());
+        for (int r=0;r<5;r++) fprintf(fp,"RES%d %s\n",r,bn_save(gs_res[r]).c_str());
+        for (int b=0;b<20;b++){
+            fprintf(fp,"BLD%d %s|%s\n",b,
+                bn_save(gs_bld_cnt[b]).c_str(),
+                bn_save(gs_bld_cost[b]).c_str());
+        }
+        for (int u=0;u<40;u++) fprintf(fp,"UPG%d %d\n",u,(int)gs_upg_bought[u]);
+        fclose(fp);
+    }
+    static void lim_load() {
+        FILE* fp = fopen("limitless.sav","r");
+        if (!fp) return;
+        char line[256];
+        while (fgets(line,sizeof(line),fp)){
+            int ri,idx,iv; double dm; long long ex;
+            char sa[128],sb[128];
+            if (sscanf(line,"RES%d %127s",&ri,sa)==2 && ri>=0&&ri<5)
+                gs_res[ri]=bn_load(std::string(sa));
+            else if (sscanf(line,"BLD%d %127[^|]|%127s",&idx,sa,sb)==3 && idx>=0&&idx<20){
+                gs_bld_cnt[idx] =bn_load(std::string(sa));
+                gs_bld_cost[idx]=bn_load(std::string(sb));
+            }
+            else if (sscanf(line,"UPG%d %d",&idx,&iv)==2 && idx>=0&&idx<40)
+                gs_upg_bought[idx]=(bool)iv;
+            else if (strncmp(line,"PRESTIGE ",9)==0)
+                sscanf(line+9,"%d",&gs_prestige_count);
+            else if (strncmp(line,"SHARDS ",7)==0)
+                gs_void_shards=bn_load(std::string(line+7));
+            else if (strncmp(line,"THRESH ",7)==0)
+                gs_prestige_threshold=bn_load(std::string(line+7));
+        }
+        fclose(fp);
+    }
+    void gs_save() { lim_save(); }
+    void gs_load() { lim_load(); }
+}
+
+// ============================================================
+//  Colour helpers
+// ============================================================
+
+fn u col_res(i r) {
+    chk(r eq 0) { ret color_rgb(255, 220, 80);  }  // Energy:    gold
+    chk(r eq 1) { ret color_rgb(120, 200, 255); }  // Matter:    blue
+    chk(r eq 2) { ret color_rgb(140, 255, 160); }  // Knowledge: green
+    chk(r eq 3) { ret color_rgb(240, 140, 255); }  // Influence: pink
+    ret color_rgb(180, 140, 255);                  // Void:      purple
+}
+
+fn u col_bg()       { ret color_rgb(10,  10,  18);  }
+fn u col_panel()    { ret color_rgb(18,  20,  32);  }
+fn u col_panel2()   { ret color_rgb(24,  26,  42);  }
+fn u col_border()   { ret color_rgb(50,  55,  90);  }
+fn u col_hi()       { ret color_rgb(100, 180, 255); }
+fn u col_dim()      { ret color_rgb(80,  85,  120); }
+fn u col_text()     { ret color_rgb(210, 215, 230); }
+fn u col_green()    { ret color_rgb(80,  220, 120); }
+fn u col_red()      { ret color_rgb(220, 80,  80);  }
+fn u col_gold()     { ret color_rgb(255, 200, 60);  }
+fn u col_void()     { ret color_rgb(160, 100, 255); }
+
+// ============================================================
+//  UI layout constants
+// ============================================================
+
+fn i LW()   { ret 840; }   // left pane width
+fn i RX()   { ret 840; }   // right pane X
+fn i RW()   { ret 440; }   // right pane width
+fn i WH()   { ret 720; }   // window height
+fn i BOT()  { ret 54;  }   // bottom bar height
+
+// ============================================================
+//  Panel state
+// ============================================================
+
+raw {
+    static int32_t lim_tab = 0;        // 0=buildings 1=upgrades 2=stats
+    static int32_t lim_res_filter = -1; // -1=all, 0-4=filter by resource
+    static float   lim_bld_scroll = 0.0f;
+    static float   lim_upg_scroll = 0.0f;
+    static double  lim_save_timer = 0.0;
+    static const double AUTOSAVE_INTERVAL = 30.0;
+
+    int32_t lim_get_tab()              { return lim_tab; }
+    void    lim_set_tab(int32_t v)     { lim_tab=v; }
+    int32_t lim_get_filter()           { return lim_res_filter; }
+    void    lim_set_filter(int32_t v)  { lim_res_filter=v; }
+    void    lim_tick_save(double dt)   {
+        lim_save_timer += dt;
+        if (lim_save_timer >= AUTOSAVE_INTERVAL) {
+            lim_save_timer = 0.0;
+            lim_save();
+        }
+    }
+}
+
+// ============================================================
+//  Helpers: draw a labelled resource amount line
+// ============================================================
+
+fn v draw_res_row(i x, i y, i r, i sc) {
+    u c = col_res(r);
+    BigNum amt  = gs_get_res(r);
+    BigNum rate = gs_get_prod(r);
+    s name = gs_res_name(r);
+    s astr = bn_str(amt);
+    s rstr = bn_str(rate);
+
+    draw_text(x, y, name, sc, c);
+    i nx = x + 90;
+    draw_text(nx, y, astr, sc, col_text());
+    nx = nx + 80;
+    draw_text(nx, y, "+", sc, col_dim());
+    nx = nx + 8;
+    draw_text(nx, y, rstr, sc, col_green());
+    draw_text(nx + 70, y, "/s", sc, col_dim());
+}
+
+// ============================================================
+//  Buildings tab
+// ============================================================
+
+fn v draw_buildings_tab(i x, i y, i w, i h, i sc) {
+    i bh   = 38;
+    i pad  = 4;
+    i yv   = y;
+    i filt = lim_get_filter();
+
+    // Resource filter buttons
+    i fw = (w - 10) / 6;
+    u fall = col_panel2(); chk(filt eq -1) { fall = col_hi(); }
+    chk(ui_button(x, yv, fw, 18, "ALL", sc, fall, col_border(), col_text())) {
+        lim_set_filter(-1);
+    }
+    i k = 0;
+    lp(k lt 5) {
+        u fc = col_panel2(); chk(filt eq k) { fc = col_res(k); }
+        chk(ui_button(x + fw + 2 + k * (fw + 2), yv, fw, 18, gs_res_name(k), sc, fc, col_border(), col_text())) {
+            lim_set_filter(k);
+        }
+        k++;
+    }
+    yv += 22;
+
+    // Building list
+    i bi = 0;
+    lp(bi lt 20) {
+        i br = gs_bld_res(bi);
+        chk(filt gte 0 and filt neq br) { bi++; cnt; }
+
+        i bx  = x;
+        i by  = yv;
+        i bw  = w;
+
+        b canBuy = gs_can_buy_bld(bi);
+        u bgcol  = col_panel2();
+        chk(canBuy) { bgcol = color_rgb(20, 36, 28); }
+
+        draw_rect_fill(bx, by, bw, bh, bgcol);
+        draw_rect(bx, by, bw, bh, col_border());
+
+        // Name + count
+        u nc = col_res(br);
+        draw_text(bx + 6, by + 4, gs_bld_name(bi), sc, nc);
+        s cnt_str = bn_str_int(gs_get_bld_cnt(bi));
+        draw_text(bx + 6, by + 16, cnt_str, sc, col_hi());
+
+        // Cost
+        BigNum cost = gs_get_bld_cost(bi);
+        s cstr = bn_str(cost);
+        u cc = col_red();
+        chk(canBuy) { cc = col_green(); }
+        draw_text(bx + 6, by + 27, "Cost:", sc, col_dim());
+        draw_text(bx + 42, by + 27, cstr, sc, cc);
+        draw_text(bx + 42 + 70, by + 27, gs_res_name(br), sc, col_res(br));
+
+        // Buy button
+        chk(ui_button(bx + bw - 56, by + 4, 50, bh - 8, "BUY", sc, bgcol, col_border(), cc)) {
+            chk(canBuy) { gs_do_buy_bld(bi); }
+        }
+
+        yv += bh + pad;
+        bi++;
+    }
+}
+
+// ============================================================
+//  Upgrades tab
+// ============================================================
+
+fn v draw_upgrades_tab(i x, i y, i w, i h, i sc) {
+    i uh  = 44;
+    i pad = 4;
+    i yv  = y;
+    i count_vis = 0;
+
+    i ui = 0;
+    lp(ui lt 40) {
+        chk(not gs_is_upg_vis(ui)) { ui++; cnt; }
+        count_vis++;
+
+        i ux = x;
+        i uy = yv;
+        i uw = w;
+
+        b bought  = gs_is_upg_bought(ui);
+        b canBuy  = gs_can_buy_upg(ui);
+        i cr      = gs_upg_cost_res(ui);
+
+        u bgcol = col_panel2();
+        chk(bought)  { bgcol = color_rgb(20, 30, 20); }
+        chk(canBuy and not bought) { bgcol = color_rgb(20, 36, 28); }
+
+        draw_rect_fill(ux, uy, uw, uh, bgcol);
+        draw_rect(ux, uy, uw, uh, col_border());
+
+        draw_text(ux + 6, uy + 4,  gs_upg_name(ui), sc, col_res(cr));
+        s mstr = fmt_f(cast(f) gs_upg_mult_d(ui), 1);
+        draw_text(ux + 6, uy + 15, "x", sc, col_gold());
+        draw_text(ux + 14, uy + 15, mstr, sc, col_gold());
+        draw_text(ux + 40, uy + 15, gs_res_name(cr), sc, col_res(cr));
+
+        BigNum cost_n = bn_from(gs_upg_cost_d(ui));
+        s cstr = bn_str(cost_n);
+        u cc = col_red();
+        chk(canBuy) { cc = col_green(); }
+        chk(bought) { cc = col_dim(); }
+        draw_text(ux + 6, uy + 30, "Cost:", sc, col_dim());
+        draw_text(ux + 42, uy + 30, cstr, sc, cc);
+        draw_text(ux + 42 + 70, uy + 30, gs_res_name(cr), sc, col_res(cr));
+
+        chk(not bought) {
+            chk(ui_button(ux + uw - 66, uy + 6, 60, uh - 12, "BUY", sc, bgcol, col_border(), cc)) {
+                chk(canBuy) { gs_do_buy_upg(ui); }
+            }
+        } el {
+            draw_text(ux + uw - 60, uy + 16, "OWNED", sc, col_dim());
+        }
+
+        yv += uh + pad;
+        ui++;
+    }
+
+    chk(count_vis eq 0) {
+        draw_text(x + w / 2 - 60, y + h / 2 - 6, "Build more to unlock upgrades", sc, col_dim());
+    }
+}
+
+// ============================================================
+//  Stats tab
+// ============================================================
+
+fn v draw_stats_tab(i x, i y, i w, i sc) {
+    i yv = y;
+    i lh = 14;
+
+    draw_text(x, yv, "PRODUCTION PER SECOND", sc, col_hi()); yv += lh + 4;
+    i r = 0;
+    lp(r lt 5) {
+        u c = col_res(r);
+        draw_text(x, yv, gs_res_name(r), sc, c);
+        draw_text(x + 90, yv, bn_str(gs_get_prod(r)), sc, col_text());
+        draw_text(x + 170, yv, "/s", sc, col_dim());
+        yv += lh + 2;
+        r++;
+    }
+    yv += 8;
+
+    draw_text(x, yv, "PRESTIGE", sc, col_void()); yv += lh + 2;
+    draw_text(x, yv, "Collapses:", sc, col_dim());
+    draw_int(x + 80, yv, gs_get_prestige_count(), sc, col_text());
+    yv += lh + 2;
+    draw_text(x, yv, "Void Shards:", sc, col_dim());
+    draw_text(x + 90, yv, bn_str(gs_get_void_shards()), sc, col_void());
+    yv += lh + 2;
+    draw_text(x, yv, "Prod Bonus:", sc, col_dim());
+    BigNum shards = gs_get_void_shards();
+    d bonus = bn_double(shards) * 2.0;
+    s bstr = fmt_f(cast(f) bonus, 1);
+    draw_text(x + 90, yv, bstr, sc, col_gold());
+    draw_text(x + 90 + 50, yv, "% per shard", sc, col_dim());
+    yv += lh + 2;
+    draw_text(x, yv, "Next thresh:", sc, col_dim());
+    draw_text(x + 90, yv, bn_str(gs_get_prestige_thresh()), sc, col_res(0));
+    draw_text(x + 90 + 80, yv, "Energy", sc, col_res(0));
+    yv += lh + 8;
+
+    draw_text(x, yv, "All production multiplied by void bonus.", sc, col_dim());
+}
+
+// ============================================================
+//  Main
+// ============================================================
+
+win_open(1280, 720, "Limitless");
+time_init();
+time_set_fps(60);
+input_init();
+tween_init();
+
+// Try to load a font
+font_load_ttf("/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Regular.ttf", 12);
+chk(not font_is_loaded()) {
+    font_load_ttf("/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf", 12);
+}
+
+gs_init();
+gs_load();   // load save if present
+
+// ── Main loop ──────────────────────────────────────────────
+
+lp(win_is_open()) {
+    time_frame_begin();
+    time_tick();
+    f dt = time_delta();
+
+    input_update();
+    lp(win_poll()) {
+        input_on_event();
+        chk(win_ev_kind() eq EvKind.EV_QUIT) { gs_save(); win_close(); }
+    }
+    chk(input_pressed(Key.KEY_ESC)) { gs_save(); win_close(); }
+
+    i mx = input_mouse_x();
+    i my = input_mouse_y();
+    b mp = input_mouse_pressed(MouseBtn.BTN_LEFT);
+    b mh = input_mouse_held(MouseBtn.BTN_LEFT);
+    ui_begin(mx, my, mp, mh);
+
+    // Autosave
+    lim_tick_save(cast(d) dt);
+
+    // Tick game
+    gs_do_tick(cast(d) dt);
+
+    // ── Render ─────────────────────────────────────────────
+    draw_clear(col_bg());
+    i sc = 1;
+
+    // ── Left pane: resource readouts ───────────────────────
+    i px = 8;
+    i py = 8;
+    draw_rect_fill(0, 0, LW(), WH() - BOT(), col_panel());
+    draw_rect(0, 0, LW(), WH() - BOT(), col_border());
+
+    draw_text(px, py, "LIMITLESS", sc, col_void());
+    py += 16;
+    draw_hline(px, LW() - 8, py, col_border());
+    py += 6;
+
+    // Resources
+    i r = 0;
+    lp(r lt 5) {
+        draw_res_row(px, py, r, sc);
+        py += 14;
+        r++;
+    }
+    py += 8;
+    draw_hline(px, LW() - 8, py, col_border());
+    py += 8;
+
+    // Prestige progress bar
+    chk(gs_get_prestige_count() gt 0 or not bn_is_zero(gs_get_res(0))) {
+        BigNum en    = gs_get_res(0);
+        BigNum thr   = gs_get_prestige_thresh();
+        d prog = 0.0;
+        chk(not bn_is_zero(thr)) {
+            prog = bn_double(en) / bn_double(thr);
+            chk(prog gt 1.0) { prog = 1.0; }
+        }
+        draw_text(px, py, "COLLAPSE PROGRESS", sc, col_void());
+        py += 12;
+        ui_bar(px, py, LW() - 20, 10, cast(f) prog, col_panel2(), col_void());
+        py += 14;
+        draw_text(px, py, bn_str(en), sc, col_res(0));
+        draw_text(px + 80, py, "/", sc, col_dim());
+        draw_text(px + 90, py, bn_str(thr), sc, col_void());
+        py += 16;
+    }
+
+    // Void shards display
+    chk(not bn_is_zero(gs_get_void_shards())) {
+        draw_text(px, py, "Void Shards:", sc, col_void());
+        draw_text(px + 90, py, bn_str(gs_get_void_shards()), sc, col_void());
+        py += 14;
+    }
+
+    // ── Right pane: tabs ───────────────────────────────────
+    draw_rect_fill(RX(), 0, RW(), WH() - BOT(), col_panel());
+    draw_rect(RX(), 0, RW(), WH() - BOT(), col_border());
+
+    // Tab bar
+    i tab_h = 22;
+    i tw    = RW() / 3;
+    u t0c = col_panel2(); chk(lim_get_tab() eq 0) { t0c = col_hi(); }
+    u t1c = col_panel2(); chk(lim_get_tab() eq 1) { t1c = col_hi(); }
+    u t2c = col_panel2(); chk(lim_get_tab() eq 2) { t2c = col_hi(); }
+    chk(ui_button(RX(),          0, tw,          tab_h, "BUILDINGS", sc, t0c, col_border(), col_text())) { lim_set_tab(0); }
+    chk(ui_button(RX() + tw,     0, tw,          tab_h, "UPGRADES",  sc, t1c, col_border(), col_text())) { lim_set_tab(1); }
+    chk(ui_button(RX() + tw * 2, 0, RW() - tw*2, tab_h, "STATS",     sc, t2c, col_border(), col_text())) { lim_set_tab(2); }
+    draw_hline(RX(), RX() + RW() - 1, tab_h, col_border());
+
+    i cx = RX() + 6;
+    i cy = tab_h + 4;
+    i cw = RW() - 12;
+    i ch = WH() - BOT() - tab_h - 4;
+
+    chk(lim_get_tab() eq 0) { draw_buildings_tab(cx, cy, cw, ch, sc); }
+    chk(lim_get_tab() eq 1) { draw_upgrades_tab(cx, cy, cw, ch, sc); }
+    chk(lim_get_tab() eq 2) { draw_stats_tab(cx, cy, cw, sc); }
+
+    // ── Bottom bar ─────────────────────────────────────────
+    i bot_y = WH() - BOT();
+    draw_rect_fill(0, bot_y, 1280, BOT(), col_panel2());
+    draw_rect(0, bot_y, 1280, BOT(), col_border());
+
+    // Prestige / Collapse button
+    chk(gs_prestige_avail()) {
+        u pcol = color_rgb(100, 50, 180);
+        chk(ui_button(8, bot_y + 8, 260, BOT() - 16, "COLLAPSE  (Gain Void Shards)", sc, pcol, col_void(), col_text())) {
+            gs_do_prestige();
+        }
+    } el {
+        draw_text(8, bot_y + 18, "Build Energy to unlock Collapse", sc, col_dim());
+    }
+
+    // Save indicator
+    draw_text(1280 - 120, bot_y + 18, "Auto-save: 30s", sc, col_dim());
+    chk(ui_button(1280 - 64, bot_y + 8, 56, BOT() - 16, "SAVE", sc, col_panel(), col_border(), col_green())) {
+        gs_save();
+    }
+
+    win_present();
+    time_frame_end();
+}

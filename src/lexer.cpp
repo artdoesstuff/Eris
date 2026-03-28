@@ -257,7 +257,7 @@ void Lexer::stringLiteral() {
         advance();
     }
     if (isAtEnd()) {
-        std::cerr << "Error: Unterminated string at line " << line << "\n";
+        if (!quiet) std::cerr << "Error: Unterminated string at line " << line << "\n";
         hadError = true;
         return;
     }

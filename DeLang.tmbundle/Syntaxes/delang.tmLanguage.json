@@ -1,43 +1,43 @@
 {
   "name": "DeLang",
-  "scopeName": "source.de",
-  "fileTypes": ["de"],
+  "scopeName": "source.ers",
+  "fileTypes": ["ers"],
   "patterns": [
     {
-      "name": "comment.line.double-slash.de",
+      "name": "comment.line.double-slash.ers",
       "match": "//.*$"
     },
     {
-      "name": "string.quoted.double.de",
+      "name": "string.quoted.double.ers",
       "begin": "\"",
       "end": "\""
     },
     {
-      "name": "keyword.control.de",
+      "name": "keyword.control.ers",
       "match": "\\b(chk|el|lp|flp|ret|add)\\b"
     },
     {
-      "name": "storage.type.de",
+      "name": "storage.type.ers",
       "match": "\\b(i8|u8|i16|i|i32|u|u32|i64|ll|f|d|ld|s|b|v|str)\\b"
     },
     {
-      "name": "entity.name.function.de",
+      "name": "entity.name.function.ers",
       "match": "\\b(fn)\\b"
     },
     {
-      "name": "keyword.other.io.de",
+      "name": "keyword.other.io.ers",
       "match": "\\b(in|out)\\b"
     },
     {
-      "name": "constant.language.boolean.de",
+      "name": "constant.language.boolean.ers",
       "match": "\\b(true|false|nil)\\b"
     },
     {
-      "name": "keyword.operator.logical.de",
+      "name": "keyword.operator.logical.ers",
       "match": "\\b(eq|neq|and|or)\\b|==|!=|&&|\\|\\||!|=|<|>|<=|>="
     },
     {
-      "name": "constant.numeric.de",
+      "name": "constant.numeric.ers",
       "match": "\\b[0-9]+(\\.[0-9]+)?\\b"
     }
   ]
