@@ -93,11 +93,10 @@ std::unique_ptr<ProgramNode> Parser::parse() {
             std::string source((std::istreambuf_iterator<char>(file)),
                                 std::istreambuf_iterator<char>());
 
-            // ── .ersl  library files: must start with `ns Name { ... }` ──
+            // .ersl  library files: must start with `ns Name { ... }
             bool isLibrary = (filePath.size() >= 5 &&
                               filePath.substr(filePath.size() - 5) == ".ersl");
             if (isLibrary) {
-                // Lex the library to find the namespace wrapper
                 Lexer nsLexer(source); nsLexer.quiet = true;
                 auto  nsTokens = nsLexer.tokenize();
                 // First non-whitespace token must be IDENTIFIER "ns"
@@ -121,10 +120,8 @@ std::unique_ptr<ProgramNode> Parser::parse() {
                     while (nameEnd < source.size() &&
                            (std::isalnum(source[nameEnd]) || source[nameEnd] == '_')) nameEnd++;
                     nsName = source.substr(nameStart, nameEnd - nameStart);
-                    // Find the opening brace
                     size_t braceOpen = source.find('{', nameEnd);
                     if (braceOpen != std::string::npos) {
-                        // Extract inner content (strip outer braces)
                         size_t depth = 1, pos2 = braceOpen + 1, braceClose = std::string::npos;
                         while (pos2 < source.size() && depth > 0) {
                             if (source[pos2] == '{') depth++;
@@ -136,7 +133,6 @@ std::unique_ptr<ProgramNode> Parser::parse() {
                     }
                 }
                 if (!nsName.empty()) {
-                    // Parse the inner content as a normal Eris file
                     Lexer libLexer(source);
                     auto  libTokens = libLexer.tokenize();
                     Parser libParser(libTokens, includedFiles, fileEnums, targetWindows);
@@ -144,11 +140,10 @@ std::unique_ptr<ProgramNode> Parser::parse() {
 
                     for (auto& e : libParser.knownEnums) (*fileEnums)[filePath].insert(e);
                     for (auto& e : libParser.knownEnums) knownEnums.insert(e);
-                    // Register namespace so X.fn() → X::fn() in calling code
+                    // Register namespace so X.fn() -> X::fn() in calling code
                     knownNamespaces.insert(nsName);
-                    (*fileEnums)[filePath].insert(nsName); // reuse enum map for ns tracking
+                    (*fileEnums)[filePath].insert(nsName);
 
-                    // Wrap all globals in a NamespaceWrapNode
                     auto nsNode = std::make_unique<NamespaceWrapNode>();
                     nsNode->name = nsName;
                     for (auto& g : libAST->globals)
@@ -158,7 +153,6 @@ std::unique_ptr<ProgramNode> Parser::parse() {
                 continue;
             }
 
-            // ── Normal .ers file ──────────────────────────────────────────
             Lexer libLexer(source);
             auto  libTokens = libLexer.tokenize();
             Parser libParser(libTokens, includedFiles, fileEnums, targetWindows);
