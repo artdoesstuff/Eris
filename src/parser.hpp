@@ -429,6 +429,55 @@ struct MatchNode : public ASTNode {
     }
 };
 
+struct NamespaceWrapNode : public ASTNode {
+    std::string name;
+    std::vector<std::unique_ptr<ASTNode>> children;
+
+    std::string toCPP() const override {
+        // Emit in the same order as ProgramNode but wrapped in namespace
+        std::string o = "namespace " + name + " {\n";
+        for (auto& g : children)
+            if (dynamic_cast<RawBlockNode*>(g.get())) o += g->toCPP() + "\n";
+        for (auto& g : children)
+            if (dynamic_cast<EnumDeclNode*>(g.get())) o += g->toCPP() + "\n";
+        for (auto& g : children)
+            if (auto* vd = dynamic_cast<VarDeclNode*>(g.get()))
+                if (vd->isConst) o += g->toCPP();
+        o += "\n";
+        for (auto& g : children)
+            if (dynamic_cast<StructDeclNode*>(g.get())) o += g->toCPP() + "\n";
+        for (auto& g : children) {
+            if (auto* fn = dynamic_cast<FnDeclNode*>(g.get())) {
+                std::string retStr = fn->isReturnCustom
+                    ? (fn->isReturnArray ? "std::vector<" + fn->returnCustomType + ">" : fn->returnCustomType)
+                    : FnDeclNode::typeToString(fn->returnType, fn->isReturnArray);
+                o += retStr + " " + fn->name + "(";
+                for (size_t i = 0; i < fn->params.size(); ++i) {
+                    o += FnDeclNode::typeToString(fn->params[i].type, fn->params[i].isArray,
+                                                  fn->params[i].isCustom, fn->params[i].customTypeName)
+                       + (fn->params[i].isReference ? "&" : "")
+                       + " " + fn->params[i].name
+                       + (i < fn->params.size() - 1 ? ", " : "");
+                }
+                o += ");\n";
+            }
+        }
+        for (auto& g : children) {
+            bool skip = dynamic_cast<StructDeclNode*>(g.get())
+                     || dynamic_cast<EnumDeclNode*>(g.get())
+                     || dynamic_cast<RawBlockNode*>(g.get())
+                     || dynamic_cast<NamespaceWrapNode*>(g.get())
+                     || (dynamic_cast<VarDeclNode*>(g.get()) && static_cast<VarDeclNode*>(g.get())->isConst);
+            if (!skip) o += g->toCPP() + "\n";
+        }
+        o += "} // namespace " + name + "\n";
+        // Bring all names into global scope so callers use them unqualified.
+        // (Library code is opt-in; name conflicts are the library author's problem.)
+        o += "using namespace " + name + ";\n";
+        return o;
+    }
+};
+
 struct ProgramNode : public ASTNode {
     std::vector<std::unique_ptr<ASTNode>> globals;
     std::vector<std::unique_ptr<ASTNode>> mainBlock;
@@ -437,7 +486,8 @@ struct ProgramNode : public ASTNode {
         std::string output = getBuiltinPreamble();
 
         for (auto& g : globals)
-            if (dynamic_cast<RawBlockNode*>(g.get())) output += g->toCPP() + "\n";
+            if (dynamic_cast<RawBlockNode*>(g.get()) ||
+                dynamic_cast<NamespaceWrapNode*>(g.get())) output += g->toCPP() + "\n";
         for (auto& g : globals)
             if (dynamic_cast<EnumDeclNode*>(g.get())) output += g->toCPP() + "\n";
         for (auto& g : globals)
@@ -470,6 +520,7 @@ struct ProgramNode : public ASTNode {
             bool skip = dynamic_cast<StructDeclNode*>(g.get())
                      || dynamic_cast<EnumDeclNode*>(g.get())
                      || dynamic_cast<RawBlockNode*>(g.get())
+                     || dynamic_cast<NamespaceWrapNode*>(g.get())
                      || (dynamic_cast<VarDeclNode*>(g.get()) && static_cast<VarDeclNode*>(g.get())->isConst);
             if (!skip) output += g->toCPP() + "\n";
         }
@@ -498,6 +549,7 @@ private:
     std::set<std::string>  localIncluded;
     std::set<std::string>* includedFiles;
     std::set<std::string>  knownEnums;
+    std::set<std::string>  knownNamespaces;
 
     std::map<std::string, std::set<std::string>>  localFileEnums;
     std::map<std::string, std::set<std::string>>* fileEnums;

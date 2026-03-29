@@ -16,7 +16,7 @@
 //  Bottom bar: prestige button when available
 // ============================================================
 
-add "bignum.ers";
+add "bignum.ersl";
 
 // ── Raw C++ state (arrays too large for Eris struct arrays) ──
 raw {
@@ -240,7 +240,7 @@ raw {
 
         // Raise prestige threshold
         double new_exp = 15.0 + (double)gs_prestige_count * 5.0;
-        gs_prestige_threshold = bn_make(1.0, (int64_t)new_exp);
+        gs_prestige_threshold = bn_from_me(1.0, (int64_t)new_exp);
     }
 
     void gs_init() {
@@ -251,7 +251,7 @@ raw {
         memset(gs_upg_bought,  0, sizeof(gs_upg_bought));
         memset(gs_upg_visible, 0, sizeof(gs_upg_visible));
         gs_void_shards = bn_from_d(0.0);
-        gs_prestige_threshold = bn_make(1.0, 15); // 10^15
+        gs_prestige_threshold = bn_from_me(1.0, 15); // 10^15
     }
 
     // ─── Accessors for Eris ───────────────────────────────
@@ -510,7 +510,7 @@ fn v draw_upgrades_tab(i x, i y, i w, i h, i sc) {
         draw_text(ux + 14, uy + 15, mstr, sc, col_gold());
         draw_text(ux + 40, uy + 15, gs_res_name(cr), sc, col_res(cr));
 
-        BigNum cost_n = bn_from(gs_upg_cost_d(ui));
+        BigNum cost_n = bn_from_d(gs_upg_cost_d(ui));
         s cstr = bn_str(cost_n);
         u cc = col_red();
         chk(canBuy) { cc = col_green(); }
@@ -651,18 +651,18 @@ lp(win_is_open()) {
 
     // Prestige progress bar
     chk(gs_get_prestige_count() gt 0 or not bn_is_zero(gs_get_res(0))) {
-        BigNum en    = gs_get_res(0);
+        BigNum energy = gs_get_res(0);
         BigNum thr   = gs_get_prestige_thresh();
         d prog = 0.0;
         chk(not bn_is_zero(thr)) {
-            prog = bn_double(en) / bn_double(thr);
+            prog = bn_double(energy) / bn_double(thr);
             chk(prog gt 1.0) { prog = 1.0; }
         }
         draw_text(px, py, "COLLAPSE PROGRESS", sc, col_void());
         py += 12;
         ui_bar(px, py, LW() - 20, 10, cast(f) prog, col_panel2(), col_void());
         py += 14;
-        draw_text(px, py, bn_str(en), sc, col_res(0));
+        draw_text(px, py, bn_str(energy), sc, col_res(0));
         draw_text(px + 80, py, "/", sc, col_dim());
         draw_text(px + 90, py, bn_str(thr), sc, col_void());
         py += 16;
