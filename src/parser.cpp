@@ -93,7 +93,7 @@ std::unique_ptr<ProgramNode> Parser::parse() {
             std::string source((std::istreambuf_iterator<char>(file)),
                                 std::istreambuf_iterator<char>());
 
-            // ── .ersl  library files: must start with `ns Name { ... }` ──
+            //  .ersl  library files: must start with `ns Name { ... }` 
             bool isLibrary = (filePath.size() >= 5 &&
                               filePath.substr(filePath.size() - 5) == ".ersl");
             if (isLibrary) {
@@ -158,7 +158,7 @@ std::unique_ptr<ProgramNode> Parser::parse() {
                 continue;
             }
 
-            // ── Normal .ers file ──────────────────────────────────────────
+            //  Normal .ers file 
             Lexer libLexer(source);
             auto  libTokens = libLexer.tokenize();
             Parser libParser(libTokens, includedFiles, fileEnums, targetWindows);

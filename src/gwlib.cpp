@@ -40,6 +40,79 @@ std::string getBuiltinGWLibSource() {
                     case 'F': return 22; case 'R': return 23; case 'Q': return 24;
                     case 'E': return 25; case 'Z': return 26; case 'X': return 27;
                     case 'C': return 28; case VK_TAB: return 29; case VK_BACK: return 30;
+                    case 'B': return 31;
+                    case 'G': return 32;
+                    case 'H': return 33;
+                    case 'I': return 34;
+                    case 'J': return 35;
+                    case 'K': return 36;
+                    case 'L': return 37;
+                    case 'M': return 38;
+                    case 'N': return 39;
+                    case 'O': return 40;
+                    case 'P': return 41;
+                    case 'T': return 42;
+                    case 'U': return 43;
+                    case 'V': return 44;
+                    case 'Y': return 45;
+                    case VK_F1: return 46;
+                    case VK_F2: return 47;
+                    case VK_F3: return 48;
+                    case VK_F4: return 49;
+                    case VK_F5: return 50;
+                    case VK_F6: return 51;
+                    case VK_F7: return 52;
+                    case VK_F8: return 53;
+                    case VK_F9: return 54;
+                    case VK_F10: return 55;
+                    case VK_F11: return 56;
+                    case VK_F12: return 57;
+                    case VK_LSHIFT: return 58;
+                    case VK_RSHIFT: return 59;
+                    case VK_LCONTROL: return 60;
+                    case VK_RCONTROL: return 61;
+                    case VK_LMENU: return 62;
+                    case VK_RMENU: return 63;
+                    case VK_LWIN: return 64;
+                    case VK_RWIN: return 65;
+                    case VK_CAPITAL: return 66;
+                    case VK_INSERT: return 67;
+                    case VK_DELETE: return 68;
+                    case VK_HOME: return 69;
+                    case VK_END: return 70;
+                    case VK_PRIOR: return 71;
+                    case VK_NEXT: return 72;
+                    case VK_PAUSE: return 73;
+                    case VK_SNAPSHOT: return 74;
+                    case VK_SCROLL: return 75;
+                    case VK_NUMLOCK: return 76;
+                    case VK_NUMPAD0: return 77;
+                    case VK_NUMPAD1: return 78;
+                    case VK_NUMPAD2: return 79;
+                    case VK_NUMPAD3: return 80;
+                    case VK_NUMPAD4: return 81;
+                    case VK_NUMPAD5: return 82;
+                    case VK_NUMPAD6: return 83;
+                    case VK_NUMPAD7: return 84;
+                    case VK_NUMPAD8: return 85;
+                    case VK_NUMPAD9: return 86;
+                    case VK_ADD: return 87;
+                    case VK_SUBTRACT: return 88;
+                    case VK_MULTIPLY: return 89;
+                    case VK_DIVIDE: return 90;
+                    case VK_DECIMAL: return 91;
+                    case VK_RETURN: return 92;
+                    case VK_OEM_MINUS: return 93;
+                    case VK_OEM_PLUS: return 94;
+                    case VK_OEM_4: return 95;
+                    case VK_OEM_6: return 96;
+                    case VK_OEM_5: return 97;
+                    case VK_OEM_1: return 98;
+                    case VK_OEM_7: return 99;
+                    case VK_OEM_3: return 100;
+                    case VK_OEM_COMMA: return 101;
+                    case VK_OEM_PERIOD: return 102;
+                    case VK_OEM_2: return 103;
                     default:  return 0;
                 }
             }
@@ -225,7 +298,80 @@ std::string getBuiltinGWLibSource() {
             KEY_X         = 27,
             KEY_C         = 28,
             KEY_TAB       = 29,
-            KEY_BACKSPACE = 30
+            KEY_BACKSPACE = 30,
+            KEY_B = 31,
+            KEY_G = 32,
+            KEY_H = 33,
+            KEY_I = 34,
+            KEY_J = 35,
+            KEY_K = 36,
+            KEY_L = 37,
+            KEY_M = 38,
+            KEY_N = 39,
+            KEY_O = 40,
+            KEY_P = 41,
+            KEY_T = 42,
+            KEY_U = 43,
+            KEY_V = 44,
+            KEY_Y = 45,
+            KEY_F1 = 46,
+            KEY_F2 = 47,
+            KEY_F3 = 48,
+            KEY_F4 = 49,
+            KEY_F5 = 50,
+            KEY_F6 = 51,
+            KEY_F7 = 52,
+            KEY_F8 = 53,
+            KEY_F9 = 54,
+            KEY_F10 = 55,
+            KEY_F11 = 56,
+            KEY_F12 = 57,
+            KEY_LSHIFT = 58,
+            KEY_RSHIFT = 59,
+            KEY_LCTRL = 60,
+            KEY_RCTRL = 61,
+            KEY_LALT = 62,
+            KEY_RALT = 63,
+            KEY_LSUPER = 64,
+            KEY_RSUPER = 65,
+            KEY_CAPSLOCK = 66,
+            KEY_INSERT = 67,
+            KEY_DELETE = 68,
+            KEY_HOME = 69,
+            KEY_END = 70,
+            KEY_PAGEUP = 71,
+            KEY_PAGEDOWN = 72,
+            KEY_PAUSE = 73,
+            KEY_PRINTSCR = 74,
+            KEY_SCROLLLOCK = 75,
+            KEY_NUMLOCK = 76,
+            KEY_NP0 = 77,
+            KEY_NP1 = 78,
+            KEY_NP2 = 79,
+            KEY_NP3 = 80,
+            KEY_NP4 = 81,
+            KEY_NP5 = 82,
+            KEY_NP6 = 83,
+            KEY_NP7 = 84,
+            KEY_NP8 = 85,
+            KEY_NP9 = 86,
+            KEY_NP_ADD = 87,
+            KEY_NP_SUB = 88,
+            KEY_NP_MUL = 89,
+            KEY_NP_DIV = 90,
+            KEY_NP_DOT = 91,
+            KEY_NP_ENTER = 92,
+            KEY_MINUS = 93,
+            KEY_EQUALS = 94,
+            KEY_LBRACKET = 95,
+            KEY_RBRACKET = 96,
+            KEY_BACKSLASH = 97,
+            KEY_SEMICOLON = 98,
+            KEY_APOSTROPHE = 99,
+            KEY_GRAVE = 100,
+            KEY_COMMA = 101,
+            KEY_PERIOD = 102,
+            KEY_SLASH = 103
         };
 
         en MouseBtn {
