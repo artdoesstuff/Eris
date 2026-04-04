@@ -5,7 +5,7 @@ std::string getBuiltinPreamble() {
         // ============================================================
         //  Eris Built-in Standard Library
         //  Auto-injected — do not edit this section manually.
-        //  Modules: math, vec2, vec3, physics2d, time, rng, fileio
+        //  Modules: math, vec2, vec3, physics2d, time, rng, fileio, net
         // ============================================================
 
         #include <iostream>
@@ -1542,6 +1542,496 @@ std::string getBuiltinPreamble() {
             if (t<0.0L) return rayhit3_none();
             long double sx=denom<0.0L?1.0L:-1.0L;
             return {true,t,pl.nx*sx,pl.ny*sx,pl.nz*sx};
+        }
+
+        // ============================================================
+        //  net  — TCP client/server, UDP, non-blocking sockets, HTTP GET
+        //  Platform: POSIX (Linux/macOS) + Winsock2 (Windows)
+        //  Windows programs must link ws2_32: add  // @eris_link ws2_32
+        //  to any raw{} block, or it is added automatically here.
+        // ============================================================
+
+        // @eris_link ws2_32
+
+        #ifdef _WIN32
+            #ifndef WIN32_LEAN_AND_MEAN
+                #define WIN32_LEAN_AND_MEAN
+            #endif
+            #include <winsock2.h>
+            #include <ws2tcpip.h>
+            #include <cstring>
+            typedef SOCKET        de_sock_t;
+            typedef int           de_socklen_t;
+            static const de_sock_t DE_INVALID_SOCK = INVALID_SOCKET;
+            static int de_sock_error() { return WSAGetLastError(); }
+            static bool de_would_block(int e) { return e == WSAEWOULDBLOCK; }
+            static void de_net_close(de_sock_t s) { closesocket(s); }
+            static void de_net_set_nonblock(de_sock_t s) {
+                u_long mode = 1;
+                ioctlsocket(s, FIONBIO, &mode);
+            }
+        #else
+            #include <sys/types.h>
+            #include <sys/socket.h>
+            #include <netinet/in.h>
+            #include <netdb.h>
+            #include <arpa/inet.h>
+            #include <cstring>
+            #include <fcntl.h>
+            #include <errno.h>
+            typedef int           de_sock_t;
+            typedef socklen_t     de_socklen_t;
+            static const de_sock_t DE_INVALID_SOCK = -1;
+            static int de_sock_error() { return errno; }
+            static bool de_would_block(int e) { return e == EAGAIN || e == EWOULDBLOCK; }
+            static void de_net_close(de_sock_t s) { ::close(s); }
+            static void de_net_set_nonblock(de_sock_t s) {
+                int flags = fcntl(s, F_GETFL, 0);
+                if (flags >= 0) fcntl(s, F_SETFL, flags | O_NONBLOCK);
+            }
+        #endif
+
+        //  One-time Winsock initialisation (no-op on POSIX) 
+        static bool de_net_inited = false;
+        static void de_net_init() {
+            if (de_net_inited) return;
+            de_net_inited = true;
+            #ifdef _WIN32
+                WSADATA wd;
+                WSAStartup(MAKEWORD(2, 2), &wd);
+            #endif
+        }
+
+        //  Socket handle pool 
+        // Eris code works with integer socket IDs (0..DE_SOCK_MAX-1).
+        // -1 is the "invalid / closed" sentinel visible to Eris.
+
+        static const int DE_SOCK_MAX = 64;
+
+        struct De_SockSlot {
+            de_sock_t fd      = DE_INVALID_SOCK;
+            bool      udp     = false;  // true = SOCK_DGRAM, false = SOCK_STREAM
+            bool      server  = false;  // true = listening TCP socket
+        };
+
+        static De_SockSlot de_socks[DE_SOCK_MAX];
+        static bool        de_socks_inited = false;
+
+        static void de_socks_ensure_init() {
+            if (de_socks_inited) return;
+            de_socks_inited = true;
+            for (int i = 0; i < DE_SOCK_MAX; i++)
+                de_socks[i].fd = DE_INVALID_SOCK;
+        }
+
+        static int de_sock_alloc() {
+            de_socks_ensure_init();
+            for (int i = 0; i < DE_SOCK_MAX; i++)
+                if (de_socks[i].fd == DE_INVALID_SOCK) return i;
+            return -1;
+        }
+
+        static bool de_sock_valid(int id) {
+            return id >= 0 && id < DE_SOCK_MAX &&
+                   de_socks[id].fd != DE_INVALID_SOCK;
+        }
+
+        //  Address helpers 
+        // Resolve host:port into a sockaddr_in.  Works for both IPv4 names and
+        // numeric strings.  Returns true on success.
+        static bool de_resolve(const std::string& host, uint16_t port,
+                               sockaddr_in& out) {
+            de_net_init();
+            memset(&out, 0, sizeof(out));
+            out.sin_family = AF_INET;
+            out.sin_port   = htons(port);
+
+            #ifdef _WIN32
+                out.sin_addr.s_addr = inet_addr(host.c_str());
+                if (out.sin_addr.s_addr == INADDR_NONE) {
+                    struct hostent* he = gethostbyname(host.c_str());
+                    if (!he) return false;
+                    memcpy(&out.sin_addr, he->h_addr_list[0], he->h_length);
+                }
+            #else
+                struct addrinfo hints{}, *res = nullptr;
+                hints.ai_family   = AF_INET;
+                hints.ai_socktype = SOCK_STREAM;
+                if (getaddrinfo(host.c_str(), nullptr, &hints, &res) != 0)
+                    return false;
+                out.sin_addr = reinterpret_cast<sockaddr_in*>(res->ai_addr)->sin_addr;
+                freeaddrinfo(res);
+            #endif
+            return true;
+        }
+
+        //  TCP 
+
+        // Open a non-blocking TCP connection to host:port.
+        // Returns a socket ID (>= 0) or -1 on failure.
+        // The connection may still be in progress; use net_tcp_connected() to check.
+        static int32_t de_net_tcp_connect(const std::string& host, int32_t port) {
+            de_net_init();
+            sockaddr_in addr;
+            if (!de_resolve(host, (uint16_t)port, addr)) return -1;
+
+            de_sock_t fd = socket(AF_INET, SOCK_STREAM, 0);
+            if (fd == DE_INVALID_SOCK) return -1;
+
+            de_net_set_nonblock(fd);
+
+            int r = connect(fd, (sockaddr*)&addr, sizeof(addr));
+            #ifdef _WIN32
+                bool in_progress = (r == SOCKET_ERROR &&
+                                    WSAGetLastError() == WSAEWOULDBLOCK);
+            #else
+                bool in_progress = (r == -1 && errno == EINPROGRESS);
+            #endif
+            if (r != 0 && !in_progress) {
+                de_net_close(fd);
+                return -1;
+            }
+
+            int id = de_sock_alloc();
+            if (id < 0) { de_net_close(fd); return -1; }
+            de_socks[id].fd     = fd;
+            de_socks[id].udp    = false;
+            de_socks[id].server = false;
+            return (int32_t)id;
+        }
+
+        // Check whether a non-blocking connect has completed.
+        // Returns true once connected; still returns true if already connected.
+        static bool de_net_tcp_connected(int32_t id) {
+            if (!de_sock_valid(id)) return false;
+            de_sock_t fd = de_socks[id].fd;
+
+            fd_set ws;
+            FD_ZERO(&ws);
+            FD_SET(fd, &ws);
+            struct timeval tv = {0, 0};
+
+            #ifdef _WIN32
+                int n = select(0, nullptr, &ws, nullptr, &tv);
+            #else
+                int n = select((int)fd + 1, nullptr, &ws, nullptr, &tv);
+            #endif
+            if (n <= 0) return false;
+
+            int err = 0;
+            de_socklen_t len = sizeof(err);
+            getsockopt(fd, SOL_SOCKET, SO_ERROR, (char*)&err, &len);
+            return err == 0;
+        }
+
+        // Open a TCP server socket bound to port on all interfaces.
+        // Returns a socket ID or -1.  Call net_tcp_accept() each frame.
+        static int32_t de_net_tcp_listen(int32_t port, int32_t backlog) {
+            de_net_init();
+            de_sock_t fd = socket(AF_INET, SOCK_STREAM, 0);
+            if (fd == DE_INVALID_SOCK) return -1;
+
+            int yes = 1;
+            setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, (const char*)&yes, sizeof(yes));
+
+            sockaddr_in addr{};
+            addr.sin_family      = AF_INET;
+            addr.sin_port        = htons((uint16_t)port);
+            addr.sin_addr.s_addr = INADDR_ANY;
+
+            if (bind(fd, (sockaddr*)&addr, sizeof(addr)) != 0 ||
+                listen(fd, backlog > 0 ? backlog : 8) != 0) {
+                de_net_close(fd);
+                return -1;
+            }
+
+            de_net_set_nonblock(fd);
+
+            int id = de_sock_alloc();
+            if (id < 0) { de_net_close(fd); return -1; }
+            de_socks[id].fd     = fd;
+            de_socks[id].server = true;
+            de_socks[id].udp    = false;
+            return (int32_t)id;
+        }
+
+        // Accept one pending TCP connection from a listening socket.
+        // Returns a new socket ID or -1 if no connection is waiting.
+        static int32_t de_net_tcp_accept(int32_t server_id) {
+            if (!de_sock_valid(server_id) || !de_socks[server_id].server)
+                return -1;
+
+            sockaddr_in client_addr{};
+            de_socklen_t len = sizeof(client_addr);
+            de_sock_t client_fd = accept(de_socks[server_id].fd,
+                                         (sockaddr*)&client_addr, &len);
+            if (client_fd == DE_INVALID_SOCK) return -1;
+
+            de_net_set_nonblock(client_fd);
+
+            int id = de_sock_alloc();
+            if (id < 0) { de_net_close(client_fd); return -1; }
+            de_socks[id].fd     = client_fd;
+            de_socks[id].server = false;
+            de_socks[id].udp    = false;
+            return (int32_t)id;
+        }
+
+        //  Send / receive 
+
+        // Send bytes from a string over a TCP socket.
+        // Returns the number of bytes actually sent, or -1 on error.
+        static int32_t de_net_send(int32_t id, const std::string& data) {
+            if (!de_sock_valid(id) || de_socks[id].udp) return -1;
+            if (data.empty()) return 0;
+            int r = (int)send(de_socks[id].fd, data.c_str(),
+                              (int)data.size(), 0);
+            return (int32_t)(r >= 0 ? r : -1);
+        }
+
+        // Receive up to max_bytes bytes from a TCP socket into a string.
+        // Returns "" if nothing available yet (non-blocking, EAGAIN/EWOULDBLOCK).
+        // Returns a string starting with '\x01' followed by the error code
+        // on hard failure — callers should check net_ok() after recv.
+        static bool de_net_recv_ok = true;
+        static std::string de_net_recv(int32_t id, int32_t max_bytes) {
+            de_net_recv_ok = true;
+            if (!de_sock_valid(id) || de_socks[id].udp) {
+                de_net_recv_ok = false;
+                return "";
+            }
+            if (max_bytes <= 0) max_bytes = 4096;
+            std::string buf(max_bytes, '\0');
+            int r = (int)recv(de_socks[id].fd, &buf[0], max_bytes, 0);
+            if (r > 0) {
+                buf.resize(r);
+                return buf;
+            }
+            if (r == 0) {
+                // Peer closed connection gracefully
+                de_net_recv_ok = false;
+                return "";
+            }
+            int err = de_sock_error();
+            if (de_would_block(err)) return "";  // nothing ready yet — not an error
+            de_net_recv_ok = false;
+            return "";
+        }
+
+        static bool de_net_recv_was_ok() { return de_net_recv_ok; }
+
+        // UDP
+
+        // Open a UDP socket optionally bound to a local port (0 = any port).
+        static int32_t de_net_udp_open(int32_t local_port) {
+            de_net_init();
+            de_sock_t fd = socket(AF_INET, SOCK_DGRAM, 0);
+            if (fd == DE_INVALID_SOCK) return -1;
+
+            de_net_set_nonblock(fd);
+
+            if (local_port > 0) {
+                sockaddr_in addr{};
+                addr.sin_family      = AF_INET;
+                addr.sin_port        = htons((uint16_t)local_port);
+                addr.sin_addr.s_addr = INADDR_ANY;
+                if (bind(fd, (sockaddr*)&addr, sizeof(addr)) != 0) {
+                    de_net_close(fd);
+                    return -1;
+                }
+            }
+
+            int id = de_sock_alloc();
+            if (id < 0) { de_net_close(fd); return -1; }
+            de_socks[id].fd  = fd;
+            de_socks[id].udp = true;
+            return (int32_t)id;
+        }
+
+        // Send a UDP datagram to host:port.
+        // Returns bytes sent or -1.
+        static int32_t de_net_udp_send(int32_t id, const std::string& host,
+                                        int32_t port, const std::string& data) {
+            if (!de_sock_valid(id) || !de_socks[id].udp) return -1;
+            sockaddr_in addr;
+            if (!de_resolve(host, (uint16_t)port, addr)) return -1;
+            int r = (int)sendto(de_socks[id].fd,
+                                data.c_str(), (int)data.size(), 0,
+                                (sockaddr*)&addr, sizeof(addr));
+            return (int32_t)(r >= 0 ? r : -1);
+        }
+
+        // Receive one UDP datagram.  Returns the data, or "" if nothing waiting.
+        // Fills sender_host and sender_port if provided (pass nullptr to ignore).
+        static std::string de_net_udp_recv(int32_t id, int32_t max_bytes,
+                                            std::string* sender_host,
+                                            int32_t*     sender_port) {
+            if (!de_sock_valid(id) || !de_socks[id].udp) return "";
+            if (max_bytes <= 0) max_bytes = 65536;
+
+            sockaddr_in src{};
+            de_socklen_t src_len = sizeof(src);
+            std::string buf(max_bytes, '\0');
+
+            int r = (int)recvfrom(de_socks[id].fd, &buf[0], max_bytes, 0,
+                                   (sockaddr*)&src, &src_len);
+            if (r <= 0) return "";
+            buf.resize(r);
+
+            if (sender_host) {
+                char tmp[INET_ADDRSTRLEN] = {};
+                inet_ntop(AF_INET, &src.sin_addr, tmp, sizeof(tmp));
+                *sender_host = tmp;
+            }
+            if (sender_port) *sender_port = ntohs(src.sin_port);
+            return buf;
+        }
+
+        // Close
+        static void de_net_socket_close(int32_t id) {
+            if (!de_sock_valid(id)) return;
+            de_net_close(de_socks[id].fd);
+            de_socks[id].fd = DE_INVALID_SOCK;
+        }
+
+        // Peer address
+        // Returns the remote IP address string for a connected TCP socket.
+        static std::string de_net_peer_ip(int32_t id) {
+            if (!de_sock_valid(id)) return "";
+            sockaddr_in addr{};
+            de_socklen_t len = sizeof(addr);
+            if (getpeername(de_socks[id].fd, (sockaddr*)&addr, &len) != 0)
+                return "";
+            char buf[INET_ADDRSTRLEN] = {};
+            inet_ntop(AF_INET, &addr.sin_addr, buf, sizeof(buf));
+            return buf;
+        }
+
+        static int32_t de_net_peer_port(int32_t id) {
+            if (!de_sock_valid(id)) return -1;
+            sockaddr_in addr{};
+            de_socklen_t len = sizeof(addr);
+            if (getpeername(de_socks[id].fd, (sockaddr*)&addr, &len) != 0)
+                return -1;
+            return ntohs(addr.sin_port);
+        }
+
+        // HTTP GET (synchronous, blocking)
+        // Performs a blocking HTTP/1.0 GET request.
+        // Returns the response body on success, "" on any error.
+        // Suitable for asset fetching at startup; do NOT call in a game loop.
+        static std::string de_net_http_get(const std::string& host,
+                                            int32_t port,
+                                            const std::string& path) {
+            de_net_init();
+            sockaddr_in addr;
+            if (!de_resolve(host, (uint16_t)port, addr)) return "";
+
+            de_sock_t fd = socket(AF_INET, SOCK_STREAM, 0);
+            if (fd == DE_INVALID_SOCK) return "";
+
+            if (connect(fd, (sockaddr*)&addr, sizeof(addr)) != 0) {
+                de_net_close(fd);
+                return "";
+            }
+
+            // Blocking send of HTTP/1.0 request (no keep-alive, no chunking)
+            std::string req = "GET " + path + " HTTP/1.0\r\n"
+                              "Host: " + host + "\r\n"
+                              "Connection: close\r\n"
+                              "\r\n";
+            send(fd, req.c_str(), (int)req.size(), 0);
+
+            // Read full response
+            std::string response;
+            char chunk[4096];
+            for (;;) {
+                int r = (int)recv(fd, chunk, sizeof(chunk), 0);
+                if (r <= 0) break;
+                response.append(chunk, r);
+            }
+            de_net_close(fd);
+
+            // Strip HTTP headers (everything before the blank line)
+            size_t body_start = response.find("\r\n\r\n");
+            if (body_start == std::string::npos) return response;
+            return response.substr(body_start + 4);
+        }
+
+        // Eris-callable wrappers
+
+        // Initialise the networking subsystem (safe to call multiple times).
+        static void    net_init()  { de_net_init(); }
+
+        // TCP client: connect to host:port (non-blocking).
+        // Returns socket ID >= 0 on success, -1 on failure.
+        static int32_t net_tcp_connect(std::string host, int32_t port) {
+            return de_net_tcp_connect(host, port);
+        }
+
+        // Returns true once a non-blocking connect has completed successfully.
+        static bool    net_tcp_connected(int32_t id) {
+            return de_net_tcp_connected(id);
+        }
+
+        // TCP server: bind and listen on port.
+        // Returns socket ID or -1.
+        static int32_t net_tcp_listen(int32_t port) {
+            return de_net_tcp_listen(port, 8);
+        }
+
+        // Accept one incoming TCP connection from a listening socket.
+        // Returns new socket ID or -1 if no connection is waiting.
+        static int32_t net_tcp_accept(int32_t server_id) {
+            return de_net_tcp_accept(server_id);
+        }
+
+        // Send a string over a TCP socket.
+        // Returns bytes sent or -1.
+        static int32_t net_send(int32_t id, std::string data) {
+            return de_net_send(id, data);
+        }
+
+        // Receive up to max_bytes from a TCP socket (non-blocking).
+        // Returns "" if nothing available yet; check net_recv_ok() for errors.
+        static std::string net_recv(int32_t id, int32_t max_bytes) {
+            return de_net_recv(id, max_bytes);
+        }
+
+        // Returns false if the last net_recv() call encountered a hard error
+        // (not just "nothing available yet").  True = clean.
+        static bool net_recv_ok() { return de_net_recv_was_ok(); }
+
+        // UDP: open a socket, optionally bound to local_port (0 = OS-assigned).
+        static int32_t net_udp_open(int32_t local_port) {
+            return de_net_udp_open(local_port);
+        }
+
+        // UDP: send data to host:port.  Returns bytes sent or -1.
+        static int32_t net_udp_send(int32_t id, std::string host,
+                                     int32_t port, std::string data) {
+            return de_net_udp_send(id, host, port, data);
+        }
+
+        // UDP: receive one datagram.  Returns the payload or "" if none waiting.
+        static std::string net_udp_recv(int32_t id, int32_t max_bytes) {
+            return de_net_udp_recv(id, max_bytes, nullptr, nullptr);
+        }
+
+        // Close any socket (TCP or UDP).
+        static void net_close(int32_t id) { de_net_socket_close(id); }
+
+        // Get the remote IP string for a connected TCP socket.
+        static std::string net_peer_ip(int32_t id) { return de_net_peer_ip(id); }
+
+        // Get the remote port for a connected TCP socket.
+        static int32_t net_peer_port(int32_t id) { return de_net_peer_port(id); }
+
+        // Blocking HTTP GET.  Returns the response body or "" on failure.
+        // Call at startup only, not inside a game loop.
+        static std::string net_http_get(std::string host, int32_t port,
+                                         std::string path) {
+            return de_net_http_get(host, port, path);
         }
     )ERIS_STDLIB";
 }

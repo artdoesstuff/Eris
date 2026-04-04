@@ -66,6 +66,79 @@ std::string getBuiltinGLibSource() {
                     case XK_c: case XK_C: return 28;
                     case XK_Tab:       return 29;
                     case XK_BackSpace: return 30;
+                    case XK_b: case XK_B: return 31;
+                    case XK_g: case XK_G: return 32;
+                    case XK_h: case XK_H: return 33;
+                    case XK_i: case XK_I: return 34;
+                    case XK_j: case XK_J: return 35;
+                    case XK_k: case XK_K: return 36;
+                    case XK_l: case XK_L: return 37;
+                    case XK_m: case XK_M: return 38;
+                    case XK_n: case XK_N: return 39;
+                    case XK_o: case XK_O: return 40;
+                    case XK_p: case XK_P: return 41;
+                    case XK_t: case XK_T: return 42;
+                    case XK_u: case XK_U: return 43;
+                    case XK_v: case XK_V: return 44;
+                    case XK_y: case XK_Y: return 45;
+                    case XK_F1: return 46;
+                    case XK_F2: return 47;
+                    case XK_F3: return 48;
+                    case XK_F4: return 49;
+                    case XK_F5: return 50;
+                    case XK_F6: return 51;
+                    case XK_F7: return 52;
+                    case XK_F8: return 53;
+                    case XK_F9: return 54;
+                    case XK_F10: return 55;
+                    case XK_F11: return 56;
+                    case XK_F12: return 57;
+                    case XK_Shift_L: return 58;
+                    case XK_Shift_R: return 59;
+                    case XK_Control_L: return 60;
+                    case XK_Control_R: return 61;
+                    case XK_Alt_L: return 62;
+                    case XK_Alt_R: return 63;
+                    case XK_Super_L: return 64;
+                    case XK_Super_R: return 65;
+                    case XK_Caps_Lock: return 66;
+                    case XK_Insert: return 67;
+                    case XK_Delete: return 68;
+                    case XK_Home: return 69;
+                    case XK_End: return 70;
+                    case XK_Prior: return 71;
+                    case XK_Next: return 72;
+                    case XK_Pause: return 73;
+                    case XK_Print: return 74;
+                    case XK_Scroll_Lock: return 75;
+                    case XK_Num_Lock: return 76;
+                    case XK_KP_0: return 77;
+                    case XK_KP_1: return 78;
+                    case XK_KP_2: return 79;
+                    case XK_KP_3: return 80;
+                    case XK_KP_4: return 81;
+                    case XK_KP_5: return 82;
+                    case XK_KP_6: return 83;
+                    case XK_KP_7: return 84;
+                    case XK_KP_8: return 85;
+                    case XK_KP_9: return 86;
+                    case XK_KP_Add: return 87;
+                    case XK_KP_Subtract: return 88;
+                    case XK_KP_Multiply: return 89;
+                    case XK_KP_Divide: return 90;
+                    case XK_KP_Decimal: return 91;
+                    case XK_KP_Enter: return 92;
+                    case XK_minus: case XK_underscore: return 93;
+                    case XK_equal: case XK_plus: return 94;
+                    case XK_bracketleft: case XK_braceleft: return 95;
+                    case XK_bracketright: case XK_braceright: return 96;
+                    case XK_backslash: case XK_bar: return 97;
+                    case XK_semicolon: case XK_colon: return 98;
+                    case XK_apostrophe: case XK_quotedbl: return 99;
+                    case XK_grave: case XK_asciitilde: return 100;
+                    case XK_comma: case XK_less: return 101;
+                    case XK_period: case XK_greater: return 102;
+                    case XK_slash: case XK_question: return 103;
                     default:           return 0;
                 }
             }
@@ -259,7 +332,80 @@ std::string getBuiltinGLibSource() {
             KEY_X         = 27,
             KEY_C         = 28,
             KEY_TAB       = 29,
-            KEY_BACKSPACE = 30
+            KEY_BACKSPACE = 30,
+            KEY_B = 31,
+            KEY_G = 32,
+            KEY_H = 33,
+            KEY_I = 34,
+            KEY_J = 35,
+            KEY_K = 36,
+            KEY_L = 37,
+            KEY_M = 38,
+            KEY_N = 39,
+            KEY_O = 40,
+            KEY_P = 41,
+            KEY_T = 42,
+            KEY_U = 43,
+            KEY_V = 44,
+            KEY_Y = 45,
+            KEY_F1 = 46,
+            KEY_F2 = 47,
+            KEY_F3 = 48,
+            KEY_F4 = 49,
+            KEY_F5 = 50,
+            KEY_F6 = 51,
+            KEY_F7 = 52,
+            KEY_F8 = 53,
+            KEY_F9 = 54,
+            KEY_F10 = 55,
+            KEY_F11 = 56,
+            KEY_F12 = 57,
+            KEY_LSHIFT = 58,
+            KEY_RSHIFT = 59,
+            KEY_LCTRL = 60,
+            KEY_RCTRL = 61,
+            KEY_LALT = 62,
+            KEY_RALT = 63,
+            KEY_LSUPER = 64,
+            KEY_RSUPER = 65,
+            KEY_CAPSLOCK = 66,
+            KEY_INSERT = 67,
+            KEY_DELETE = 68,
+            KEY_HOME = 69,
+            KEY_END = 70,
+            KEY_PAGEUP = 71,
+            KEY_PAGEDOWN = 72,
+            KEY_PAUSE = 73,
+            KEY_PRINTSCR = 74,
+            KEY_SCROLLLOCK = 75,
+            KEY_NUMLOCK = 76,
+            KEY_NP0 = 77,
+            KEY_NP1 = 78,
+            KEY_NP2 = 79,
+            KEY_NP3 = 80,
+            KEY_NP4 = 81,
+            KEY_NP5 = 82,
+            KEY_NP6 = 83,
+            KEY_NP7 = 84,
+            KEY_NP8 = 85,
+            KEY_NP9 = 86,
+            KEY_NP_ADD = 87,
+            KEY_NP_SUB = 88,
+            KEY_NP_MUL = 89,
+            KEY_NP_DIV = 90,
+            KEY_NP_DOT = 91,
+            KEY_NP_ENTER = 92,
+            KEY_MINUS = 93,
+            KEY_EQUALS = 94,
+            KEY_LBRACKET = 95,
+            KEY_RBRACKET = 96,
+            KEY_BACKSLASH = 97,
+            KEY_SEMICOLON = 98,
+            KEY_APOSTROPHE = 99,
+            KEY_GRAVE = 100,
+            KEY_COMMA = 101,
+            KEY_PERIOD = 102,
+            KEY_SLASH = 103
         };
 
         en MouseBtn {

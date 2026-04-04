@@ -12,16 +12,6 @@ static std::string findCompiler() {
     return "";
 }
 
-// ============================================================
-//  Scan generated C++ for // @eris_link <lib> pragmas.
-//  These are emitted by raw{} blocks to request linker flags
-//  without the Eris program needing to know the host system.
-//
-//  Example inside a raw{} block:
-//    // @eris_link X11
-//    // @eris_link m
-// ============================================================
-
 static std::string trimRight(std::string s) {
     while (!s.empty() && (s.back()==' '||s.back()=='\t'||s.back()=='\r'||s.back()=='\n'))
         s.pop_back();
@@ -59,8 +49,7 @@ int main(int argc, char* argv[]) {
     std::string sourceFile;
     std::string outputBinary = "eris_run";
     bool        emitOnly     = false;
-
-    bool targetWindows = false;
+    bool        targetWindows = false;
 
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
@@ -70,7 +59,6 @@ int main(int argc, char* argv[]) {
         else                                { sourceFile = arg; }
     }
 
-    // On Windows target, ensure the output binary has a .exe extension.
     if (targetWindows) {
         if (outputBinary.size() < 4 ||
             outputBinary.substr(outputBinary.size() - 4) != ".exe") {
@@ -112,33 +100,43 @@ int main(int argc, char* argv[]) {
 
     std::string cxx;
     if (targetWindows) {
-        // Cross-compile for Windows: prefer MinGW cross-compiler.
         if (std::system("x86_64-w64-mingw32-g++ --version > /dev/null 2>&1") == 0)
             cxx = "x86_64-w64-mingw32-g++";
         else if (std::system("i686-w64-mingw32-g++ --version > /dev/null 2>&1") == 0)
             cxx = "i686-w64-mingw32-g++";
         else {
-            std::cerr << "Error: No MinGW cross-compiler found.\n"
-                      << "  Install with: sudo apt install mingw-w64\n"
-                      << "  Or compile on Windows directly.\n";
+            std::cerr << "Error: No MinGW cross-compiler found.\n";
             std::system(("rm -f " + tempCpp).c_str());
             return 1;
         }
     } else {
         cxx = findCompiler();
         if (cxx.empty()) {
-            std::cerr << "Error: No C++ compiler found (tried clang++).\n";
+            std::cerr << "Error: No C++ compiler found.\n";
             std::system(("rm -f " + tempCpp).c_str());
             return 1;
         }
     }
 
-    std::string linkFlags = extractLinkFlags(generatedCpp);
+    // Process and filter Link Flags
+    std::string rawFlags = extractLinkFlags(generatedCpp);
+    std::string filteredLinkFlags = "";
+    std::istringstream iss(rawFlags);
+    std::string flag;
+    while (iss >> flag) {
+        // Only include ws2_32 if explicitly targeting Windows
+        if (flag == "-lws2_32") {
+            if (targetWindows) filteredLinkFlags += " " + flag;
+        } else {
+            filteredLinkFlags += " " + flag;
+        }
+    }
 
     std::string compileCmd =
-        cxx + (targetWindows ? " -std=c++20 -static -static-libgcc -static-libstdc++" : " -std=c++26") + " -O2 -Wall -Wno-unused-variable -Wno-unused-function "
+        cxx + (targetWindows ? " -std=c++20 -static -static-libgcc -static-libstdc++" : " -std=c++26") +
+        " -O2 -Wall -Wno-unused-variable -Wno-unused-function "
         + tempCpp + " -o " + outputBinary
-        + linkFlags
+        + filteredLinkFlags
         + " 2>&1";
 
     int compileResult = std::system(compileCmd.c_str());
@@ -153,10 +151,8 @@ int main(int argc, char* argv[]) {
         }
     } else {
         std::cerr << "\nEris Error: Compiler failed on transpiled code.\n";
-        std::cerr << "Tip: run 'eris " << sourceFile
-                  << " --emit' to inspect the generated C++.\n";
-        if (!linkFlags.empty())
-            std::cerr << "     Link flags used:" << linkFlags << "\n";
+        if (!filteredLinkFlags.empty())
+            std::cerr << "     Link flags used:" << filteredLinkFlags << "\n";
         std::system(("rm -f " + tempCpp).c_str());
         return 1;
     }
