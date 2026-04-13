@@ -1,0 +1,1596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Eris — Standard Library</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="topnav">
+  <div class="topnav-inner">
+    <a href="index.html" class="nav-logo">
+      <div class="nav-logo-mark">E</div>
+      <span class="nav-logo-text">Eris</span>
+    </a>
+    <ul class="nav-links">
+      <li><a href="index.html">Getting Started</a></li>
+      <li><a href="language.html">Language</a></li>
+      <li><a href="stdlib.html" class="active">Standard Library</a></li>
+      <li><a href="gamelib.html">Game Library</a></li>
+      <li><a href="ersl.html">Eris Libraries</a></li>
+      <li><a href="advanced.html">Advanced</a></li>
+      <li><a href="examples.html">Examples</a></li>
+    </ul>
+    <span class="nav-version">v1.0</span>
+  </div>
+</nav>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-group">
+      <div class="sidebar-label">Math</div>
+      <ul class="sidebar-links">
+        <li><a href="#math-constants">Constants</a></li>
+        <li><a href="#arithmetic">General Arithmetic</a></li>
+        <li><a href="#integer-utils">Integer Utilities</a></li>
+        <li><a href="#trig">Trigonometry</a></li>
+        <li><a href="#approx">Approximate Equality</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-label">Vectors</div>
+      <ul class="sidebar-links">
+        <li><a href="#vec2">Vec2</a></li>
+        <li><a href="#vec3">Vec3</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-label">Calculus</div>
+      <ul class="sidebar-links">
+        <li><a href="#bezier">Bézier Curves</a></li>
+        <li><a href="#polynomials">Polynomials</a></li>
+        <li><a href="#finite-diff">Finite Differences</a></li>
+        <li><a href="#integration">Integration</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-label">Linear Algebra</div>
+      <ul class="sidebar-links">
+        <li><a href="#mat2">Mat2</a></li>
+        <li><a href="#mat3">Mat3</a></li>
+        <li><a href="#mat4">Mat4</a></li>
+        <li><a href="#quat">Quat</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-label">Physics 2D</div>
+      <ul class="sidebar-links">
+        <li><a href="#aabb">AABB</a></li>
+        <li><a href="#circle">Circle</a></li>
+        <li><a href="#body2d">Body2D</a></li>
+        <li><a href="#ray2d">Ray (2D)</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-label">Physics 3D</div>
+      <ul class="sidebar-links">
+        <li><a href="#aabb3">AABB3</a></li>
+        <li><a href="#sphere">Sphere</a></li>
+        <li><a href="#plane3">Plane3</a></li>
+        <li><a href="#body3d">Body3D</a></li>
+        <li><a href="#ray3d">Ray3</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-label">Utilities</div>
+      <ul class="sidebar-links">
+        <li><a href="#time">Time</a></li>
+        <li><a href="#rng">RNG</a></li>
+        <li><a href="#fileio">File I/O</a></li>
+        <li><a href="#savedata">Save Data</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-label">Networking</div>
+      <ul class="sidebar-links">
+        <li><a href="#net-overview">Overview</a></li>
+        <li><a href="#net-tcp-client">TCP Client</a></li>
+        <li><a href="#net-tcp-server">TCP Server</a></li>
+        <li><a href="#net-udp">UDP</a></li>
+        <li><a href="#net-http">HTTP GET</a></li>
+      </ul>
+    </div>
+  </aside>
+  <main class="main">
+    <div class="content">
+      <div class="page-header">
+        <div class="page-tag">Standard Library</div>
+        <h1>Standard Library</h1>
+        <p>Built into every <code>.ers</code> program with no <code>add</code> statement required.
+        Math, vectors, physics, linear algebra, time, RNG, file I/O, save data, and networking.</p>
+      </div>
+      <div class="callout warn">
+        <div class="callout-title">Name collision warning</div>
+        <p>These are global <code>inline</code> functions and cannot be used as Eris function names:
+        <code>sin</code> <code>cos</code> <code>tan</code> <code>asin</code> <code>acos</code>
+        <code>atan</code> <code>atan2</code> <code>sqrt</code> <code>cbrt</code> <code>hypot</code>
+        <code>exp</code> <code>log</code> <code>log2</code> <code>log10</code> <code>floor</code>
+        <code>ceil</code> <code>round</code> <code>pow</code> <code>clamp</code> <code>min</code>
+        <code>max</code> <code>lerp</code> <code>smoothstep</code> <code>step</code> <code>wrap</code>
+        <code>remap</code> <code>fract</code> <code>abso</code> <code>sign</code></p>
+      </div>
+      
+      <div class="section">
+        <a class="section-anchor" id="math-constants"></a>
+        <h2>Mathematical Constants</h2>
+        <p>Zero-argument functions — not compile-time values. All return <code>ld</code>.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Value</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>pi()</code></td><td>3.14159…</td><td>π</td></tr>
+            <tr><td><code>tau()</code></td><td>6.28318…</td><td>2π — full circle in radians</td></tr>
+            <tr><td><code>e()</code></td><td>2.71828…</td><td>Euler's number</td></tr>
+            <tr><td><code>phi()</code></td><td>1.61803…</td><td>Golden ratio</td></tr>
+            <tr><td><code>sqrt2()</code></td><td>1.41421…</td><td>√2</td></tr>
+            <tr><td><code>deg2rad()</code></td><td>π/180</td><td>Multiply degrees by this to get radians</td></tr>
+            <tr><td><code>rad2deg()</code></td><td>180/π</td><td>Multiply radians by this to get degrees</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>// 45° to radians
+f angle_rad = cast(f) (45.0 * deg2rad());   // ≈ 0.785
+
+// Circumference of a circle with radius 50
+f circ = cast(f) (tau() * 50.0);            // ≈ 314.15
+
+// Draw 24 evenly-spaced dots around a circle
+flp (i k = 0; k lt 24; k++) {
+    f ang = cast(f) (k * tau() / 24.0);
+    draw_circle_fill(400 + cast(i)(cos(ang) * 100.0),
+                     300 + cast(i)(sin(ang) * 100.0), 4, COL_WHITE);
+}</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="arithmetic"></a>
+        <h2>General Arithmetic</h2>
+        <p>All functions take and return <code>ld</code> (long double) unless noted.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>abso(x)</code></td><td><code>ld</code></td><td>Absolute value</td></tr>
+            <tr><td><code>sign(x)</code></td><td><code>i</code></td><td>−1, 0, or 1</td></tr>
+            <tr><td><code>min(x, y)</code></td><td><code>ld</code></td><td>Minimum of two values</td></tr>
+            <tr><td><code>max(x, y)</code></td><td><code>ld</code></td><td>Maximum of two values</td></tr>
+            <tr><td><code>clamp(v, lo, hi)</code></td><td><code>ld</code></td><td>Clamp v to [lo, hi]</td></tr>
+            <tr><td><code>lerp(a, b, t)</code></td><td><code>ld</code></td><td>Linear interpolation: a + (b−a)·t</td></tr>
+            <tr><td><code>smoothstep(lo, hi, x)</code></td><td><code>ld</code></td><td>Hermite S-curve — smooth acceleration and deceleration</td></tr>
+            <tr><td><code>smootherstep(lo, hi, x)</code></td><td><code>ld</code></td><td>Perlin's smoother-step — zero first and second derivative at edges</td></tr>
+            <tr><td><code>step(edge, x)</code></td><td><code>ld</code></td><td>0 if x &lt; edge, else 1 — hard threshold</td></tr>
+            <tr><td><code>remap(v, il, ih, ol, oh)</code></td><td><code>ld</code></td><td>Map v from range [il, ih] to [ol, oh]</td></tr>
+            <tr><td><code>wrap(v, lo, hi)</code></td><td><code>ld</code></td><td>Wrap v into [lo, hi) — generalised modulo</td></tr>
+            <tr><td><code>fmod_manual(x, y)</code></td><td><code>ld</code></td><td>Floating-point modulo</td></tr>
+            <tr><td><code>floor(x)</code></td><td><code>i</code></td><td>Round down to nearest integer</td></tr>
+            <tr><td><code>ceil(x)</code></td><td><code>i</code></td><td>Round up to nearest integer</td></tr>
+            <tr><td><code>round(x)</code></td><td><code>i</code></td><td>Round to nearest integer</td></tr>
+            <tr><td><code>fract(x)</code></td><td><code>ld</code></td><td>Fractional part: x − floor(x)</td></tr>
+            <tr><td><code>sqrt(x)</code></td><td><code>ld</code></td><td>Square root; returns −1.0 for negative input</td></tr>
+            <tr><td><code>cbrt(x)</code></td><td><code>ld</code></td><td>Cube root</td></tr>
+            <tr><td><code>hypot(x, y)</code></td><td><code>ld</code></td><td>√(x²+y²)</td></tr>
+            <tr><td><code>fact(n)</code></td><td><code>ld</code></td><td>Factorial of integer n</td></tr>
+            <tr><td><code>exp(x)</code></td><td><code>ld</code></td><td>eˣ</td></tr>
+            <tr><td><code>log(x)</code></td><td><code>ld</code></td><td>Natural logarithm</td></tr>
+            <tr><td><code>log2(x)</code></td><td><code>ld</code></td><td>Log base 2</td></tr>
+            <tr><td><code>log10(x)</code></td><td><code>ld</code></td><td>Log base 10</td></tr>
+            <tr><td><code>logb(x, b)</code></td><td><code>ld</code></td><td>Log base b</td></tr>
+            <tr><td><code>pow(base, ex)</code></td><td><code>ld</code></td><td>base^ex</td></tr>
+            <tr><td><code>is_pow2(n)</code></td><td><code>b</code></td><td>True if n is a power of two (takes <code>i</code>)</td></tr>
+            <tr><td><code>next_pow2(n)</code></td><td><code>i</code></td><td>Smallest power of two ≥ n</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>// Clamp player health between 0 and max
+f hp = cast(f) clamp(hp + heal_amount, 0.0, cast(ld) max_hp);
+
+// Smooth fade-in over 2 seconds using smoothstep
+f t     = cast(f) clamp(time_sec() / 2.0, 0.0, 1.0);
+f alpha = cast(f) smoothstep(0.0, 1.0, t);
+
+// Remap joystick [-1, 1] to volume [0.2, 1.0]
+f vol   = cast(f) remap(joy_axis, -1.0, 1.0, 0.2, 1.0);
+
+// Keep an angle wrapping in [0, 360)
+f deg   = cast(f) wrap(ship_angle + delta, 0.0, 360.0);
+
+// Pulsing size using fract for a repeating 0→1 cycle
+f cycle = cast(f) fract(time_sec() * 0.8);
+i radius = 10 + cast(i)(cycle * 6.0);</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="integer-utils"></a>
+        <h2>Integer Utilities</h2>
+        <p>Integer variants of common helpers — avoids casting to <code>ld</code> and back.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>iabs(x)</code></td><td><code>i</code></td><td>Absolute value of an integer</td></tr>
+            <tr><td><code>imin(x, y)</code></td><td><code>i</code></td><td>Minimum of two integers</td></tr>
+            <tr><td><code>imax(x, y)</code></td><td><code>i</code></td><td>Maximum of two integers</td></tr>
+            <tr><td><code>iclamp(v, lo, hi)</code></td><td><code>i</code></td><td>Clamp integer to [lo, hi]</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>// Prevent HP from going below 0 or above max
+i hp      = iclamp(hp - damage, 0, max_hp);
+
+// Grid movement  -  stay inside a 20×15 map
+i nx = iclamp(player_col + dir_x, 0, 19);
+i ny = iclamp(player_row + dir_y, 0, 14);
+
+// Manhattan distance between two tiles
+i dist = iabs(ax - bx) + iabs(ay - by);</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="trig"></a>
+        <h2>Trigonometry</h2>
+        <p>All angles are in radians. Use <code>to_rad</code> / <code>to_deg</code> to convert.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>sin(x)</code></td><td><code>ld</code></td><td>Sine</td></tr>
+            <tr><td><code>cos(x)</code></td><td><code>ld</code></td><td>Cosine</td></tr>
+            <tr><td><code>tan(x)</code></td><td><code>ld</code></td><td>Tangent</td></tr>
+            <tr><td><code>asin(x)</code></td><td><code>ld</code></td><td>Inverse sine — input in [−1, 1]</td></tr>
+            <tr><td><code>acos(x)</code></td><td><code>ld</code></td><td>Inverse cosine — input in [−1, 1]</td></tr>
+            <tr><td><code>atan(x)</code></td><td><code>ld</code></td><td>Inverse tangent</td></tr>
+            <tr><td><code>atan2(y, x)</code></td><td><code>ld</code></td><td>Angle of vector (y, x) in [−π, π]</td></tr>
+            <tr><td><code>to_rad(deg)</code></td><td><code>ld</code></td><td>Degrees → radians</td></tr>
+            <tr><td><code>to_deg(rad)</code></td><td><code>ld</code></td><td>Radians → degrees</td></tr>
+            <tr><td><code>angle_diff(from, to)</code></td><td><code>ld</code></td><td>Shortest signed arc from→to, in (−π, π]</td></tr>
+            <tr><td><code>angle_move(from, to, step)</code></td><td><code>ld</code></td><td>Rotate from toward to by at most step radians</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>// Aim toward a target using atan2
+f dx  = target_x - ship_x;
+f dy  = target_y - ship_y;
+f ang = cast(f) atan2(dy, dx);
+ship_x += cast(f) cos(ang) * speed * dt;
+ship_y += cast(f) sin(ang) * speed * dt;
+
+// Smooth rotation  -  no snapping past the target
+f target_ang = cast(f) atan2(mouse_y - ship_y, mouse_x - ship_x);
+f diff       = cast(f) angle_diff(ship_ang, target_ang);
+ship_ang    += cast(f) clamp(diff, -turn_speed * dt, turn_speed * dt);
+
+// Orbit 6 satellites around a planet
+flp (i k = 0; k lt 6; k++) {
+    f sat_ang = cast(f) (k * tau() / 6.0) + time_sec() * 0.8;
+    i sx = planet_x + cast(i) (cos(sat_ang) * 80.0);
+    i sy = planet_y + cast(i) (sin(sat_ang) * 80.0);
+    draw_circle_fill(sx, sy, 5, COL_TEAL);
+}</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="approx"></a>
+        <h2>Approximate Equality</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>nearly_eq(a, b, eps)</code></td><td><code>b</code></td><td>True if |a − b| &lt; eps</td></tr>
+            <tr><td><code>nearly_zero(x, eps)</code></td><td><code>b</code></td><td>True if |x| &lt; eps</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>// Stop applying friction once the entity is nearly still
+chk (nearly_zero(vel_x, 0.5) and nearly_zero(vel_y, 0.5)) {
+    vel_x = 0.0;
+    vel_y = 0.0;
+    state = ST_IDLE;
+}
+
+// Unit test helper
+chk (nearly_eq(result, 16.0, 0.0001)) { out "poly_eval test passed"; }</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="vec2"></a>
+        <h2>Vec2</h2>
+        <p><code>Vec2</code> has <code>ld</code> fields <code>x</code> and <code>y</code>. All geometry functions return new vectors — they do not modify inputs.</p>
+
+        <h3>Constructors</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>v2(x, y)</code></td><td>Construct from x and y</td></tr>
+            <tr><td><code>v2_zero()</code></td><td>(0, 0)</td></tr>
+            <tr><td><code>v2_one()</code></td><td>(1, 1)</td></tr>
+            <tr><td><code>v2_up()</code></td><td>(0, −1)</td></tr>
+            <tr><td><code>v2_down()</code></td><td>(0, 1)</td></tr>
+            <tr><td><code>v2_left()</code></td><td>(−1, 0)</td></tr>
+            <tr><td><code>v2_right()</code></td><td>(1, 0)</td></tr>
+            <tr><td><code>v2_from_angle(a)</code></td><td>Unit vector at angle a radians</td></tr>
+          </tbody>
+        </table></div>
+
+        <h3>Arithmetic</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>v2_add(a, b)</code></td><td><code>Vec2</code></td><td>a + b</td></tr>
+            <tr><td><code>v2_sub(a, b)</code></td><td><code>Vec2</code></td><td>a − b</td></tr>
+            <tr><td><code>v2_mul(a, scalar)</code></td><td><code>Vec2</code></td><td>Scale every component</td></tr>
+            <tr><td><code>v2_div(a, scalar)</code></td><td><code>Vec2</code></td><td>Divide every component</td></tr>
+            <tr><td><code>v2_neg(a)</code></td><td><code>Vec2</code></td><td>Negate: (−x, −y)</td></tr>
+            <tr><td><code>v2_scale(a, b)</code></td><td><code>Vec2</code></td><td>Component-wise multiply</td></tr>
+          </tbody>
+        </table></div>
+
+        <h3>Geometry</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>v2_len(a)</code></td><td><code>ld</code></td><td>Magnitude |a|</td></tr>
+            <tr><td><code>v2_len_sq(a)</code></td><td><code>ld</code></td><td>Magnitude squared — cheaper; avoids sqrt</td></tr>
+            <tr><td><code>v2_dist(a, b)</code></td><td><code>ld</code></td><td>Distance between two points</td></tr>
+            <tr><td><code>v2_dist_sq(a, b)</code></td><td><code>ld</code></td><td>Distance squared</td></tr>
+            <tr><td><code>v2_norm(a)</code></td><td><code>Vec2</code></td><td>Unit vector; returns zero if input is zero</td></tr>
+            <tr><td><code>v2_norm_or(a, fallback)</code></td><td><code>Vec2</code></td><td>Unit vector, or fallback if zero</td></tr>
+            <tr><td><code>v2_dot(a, b)</code></td><td><code>ld</code></td><td>Dot product: a.x·b.x + a.y·b.y</td></tr>
+            <tr><td><code>v2_cross(a, b)</code></td><td><code>ld</code></td><td>2D cross scalar: a.x·b.y − a.y·b.x</td></tr>
+            <tr><td><code>v2_perp(a)</code></td><td><code>Vec2</code></td><td>Perpendicular 90° CCW: (−y, x)</td></tr>
+            <tr><td><code>v2_angle(a)</code></td><td><code>ld</code></td><td>Angle of the vector in radians</td></tr>
+            <tr><td><code>v2_angle_between(a, b)</code></td><td><code>ld</code></td><td>Signed angle from a to b</td></tr>
+            <tr><td><code>v2_rotate(a, angle)</code></td><td><code>Vec2</code></td><td>Rotate a by angle radians</td></tr>
+            <tr><td><code>v2_project(a, b)</code></td><td><code>Vec2</code></td><td>Project a onto b</td></tr>
+            <tr><td><code>v2_reflect(a, n)</code></td><td><code>Vec2</code></td><td>Reflect around unit normal n</td></tr>
+            <tr><td><code>v2_lerp(a, b, t)</code></td><td><code>Vec2</code></td><td>Linear interpolation</td></tr>
+            <tr><td><code>v2_move_toward(a, tgt, md)</code></td><td><code>Vec2</code></td><td>Move at most md units toward tgt</td></tr>
+            <tr><td><code>v2_abs(a)</code></td><td><code>Vec2</code></td><td>Component-wise absolute value</td></tr>
+            <tr><td><code>v2_min(a, b)</code></td><td><code>Vec2</code></td><td>Component-wise minimum</td></tr>
+            <tr><td><code>v2_max(a, b)</code></td><td><code>Vec2</code></td><td>Component-wise maximum</td></tr>
+            <tr><td><code>v2_clamp(v, lo, hi)</code></td><td><code>Vec2</code></td><td>Component-wise clamp</td></tr>
+            <tr><td><code>v2_floor(a)</code></td><td><code>Vec2</code></td><td>Component-wise floor</td></tr>
+            <tr><td><code>v2_ceil(a)</code></td><td><code>Vec2</code></td><td>Component-wise ceiling</td></tr>
+            <tr><td><code>v2_eq(a, b)</code></td><td><code>b</code></td><td>Exact equality</td></tr>
+            <tr><td><code>v2_nearly_eq(a, b, eps)</code></td><td><code>b</code></td><td>Approximate equality</td></tr>
+            <tr><td><code>v2_is_zero(a)</code></td><td><code>b</code></td><td>True if length squared &lt; 1e-7</td></tr>
+          </tbody>
+        </table></div>
+
+        <pre data-lang="eris"><code>// Movement with speed cap
+Vec2 pos = v2(400.0, 300.0);
+Vec2 vel = v2_zero();
+
+chk (input_held(Key.KEY_LEFT))  { vel = v2_add(vel, v2_mul(v2_left(),  500.0 * dt)); }
+chk (input_held(Key.KEY_RIGHT)) { vel = v2_add(vel, v2_mul(v2_right(), 500.0 * dt)); }
+chk (input_held(Key.KEY_UP))    { vel = v2_add(vel, v2_mul(v2_up(),    500.0 * dt)); }
+chk (input_held(Key.KEY_DOWN))  { vel = v2_add(vel, v2_mul(v2_down(),  500.0 * dt)); }
+
+// Clamp to max speed
+chk (v2_len(vel) gt 300.0) { vel = v2_mul(v2_norm(vel), 300.0); }
+pos = v2_add(pos, vel);
+
+// Shoot toward mouse
+Vec2 ship_pos  = v2(cast(ld) px, cast(ld) py);
+Vec2 mouse_pos = v2(cast(ld) input_mouse_x(), cast(ld) input_mouse_y());
+Vec2 dir       = v2_norm(v2_sub(mouse_pos, ship_pos));
+Vec2 bvel      = v2_mul(dir, 600.0);
+
+// Wall bounce  -  reflect velocity off a surface normal
+Vec2 wall_n = v2_right();        // wall faces +X
+vel = v2_reflect(vel, wall_n);
+
+// Smooth camera follow
+Vec2 cam_pos = v2_lerp(cam_pos, player_pos, cast(ld) (6.0 * dt));
+
+// Draw
+draw_circle_fill(cast(i) pos.x, cast(i) pos.y, 10, COL_CYAN);</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="vec3"></a>
+        <h2>Vec3</h2>
+        <p><code>Vec3</code> has <code>ld</code> fields <code>x</code>, <code>y</code>, <code>z</code>.</p>
+
+        <h3>Constructors</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>v3(x, y, z)</code></td><td>Construct from components</td></tr>
+            <tr><td><code>v3_zero()</code></td><td>(0, 0, 0)</td></tr>
+            <tr><td><code>v3_one()</code></td><td>(1, 1, 1)</td></tr>
+            <tr><td><code>v3_right()</code></td><td>(1, 0, 0)</td></tr>
+            <tr><td><code>v3_up()</code></td><td>(0, 1, 0)</td></tr>
+            <tr><td><code>v3_fwd()</code></td><td>(0, 0, 1)</td></tr>
+            <tr><td><code>v3_left()</code></td><td>(−1, 0, 0)</td></tr>
+            <tr><td><code>v3_down()</code></td><td>(0, −1, 0)</td></tr>
+            <tr><td><code>v3_back()</code></td><td>(0, 0, −1)</td></tr>
+          </tbody>
+        </table></div>
+
+        <h3>Arithmetic</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>v3_add(a, b)</code></td><td><code>Vec3</code></td><td>a + b</td></tr>
+            <tr><td><code>v3_sub(a, b)</code></td><td><code>Vec3</code></td><td>a − b</td></tr>
+            <tr><td><code>v3_mul(a, scalar)</code></td><td><code>Vec3</code></td><td>Scale all components</td></tr>
+            <tr><td><code>v3_div(a, scalar)</code></td><td><code>Vec3</code></td><td>Divide all components</td></tr>
+            <tr><td><code>v3_neg(a)</code></td><td><code>Vec3</code></td><td>Negate</td></tr>
+            <tr><td><code>v3_scale(a, b)</code></td><td><code>Vec3</code></td><td>Component-wise multiply</td></tr>
+          </tbody>
+        </table></div>
+
+        <h3>Geometry</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>v3_len(a)</code></td><td><code>ld</code></td><td>Magnitude</td></tr>
+            <tr><td><code>v3_len_sq(a)</code></td><td><code>ld</code></td><td>Magnitude squared</td></tr>
+            <tr><td><code>v3_dist(a, b)</code></td><td><code>ld</code></td><td>Distance between two points</td></tr>
+            <tr><td><code>v3_dist_sq(a, b)</code></td><td><code>ld</code></td><td>Distance squared</td></tr>
+            <tr><td><code>v3_norm(a)</code></td><td><code>Vec3</code></td><td>Unit vector; zero if input is zero</td></tr>
+            <tr><td><code>v3_norm_or(a, fallback)</code></td><td><code>Vec3</code></td><td>Unit vector or fallback</td></tr>
+            <tr><td><code>v3_dot(a, b)</code></td><td><code>ld</code></td><td>Dot product</td></tr>
+            <tr><td><code>v3_cross(a, b)</code></td><td><code>Vec3</code></td><td>Cross product — vector perpendicular to both a and b</td></tr>
+            <tr><td><code>v3_project(a, b)</code></td><td><code>Vec3</code></td><td>Project a onto b</td></tr>
+            <tr><td><code>v3_reflect(a, n)</code></td><td><code>Vec3</code></td><td>Reflect around unit normal n</td></tr>
+            <tr><td><code>v3_angle_between(a, b)</code></td><td><code>ld</code></td><td>Angle between two vectors</td></tr>
+            <tr><td><code>v3_lerp(a, b, t)</code></td><td><code>Vec3</code></td><td>Linear interpolation</td></tr>
+            <tr><td><code>v3_slerp(a, b, t)</code></td><td><code>Vec3</code></td><td>Spherical interpolation — constant angular velocity</td></tr>
+            <tr><td><code>v3_move_toward(a, tgt, md)</code></td><td><code>Vec3</code></td><td>Move at most md units toward tgt</td></tr>
+            <tr><td><code>v3_abs(a)</code></td><td><code>Vec3</code></td><td>Component-wise absolute value</td></tr>
+            <tr><td><code>v3_min(a, b)</code></td><td><code>Vec3</code></td><td>Component-wise minimum</td></tr>
+            <tr><td><code>v3_max(a, b)</code></td><td><code>Vec3</code></td><td>Component-wise maximum</td></tr>
+            <tr><td><code>v3_clamp(v, lo, hi)</code></td><td><code>Vec3</code></td><td>Component-wise clamp</td></tr>
+            <tr><td><code>v3_floor(a)</code></td><td><code>Vec3</code></td><td>Component-wise floor</td></tr>
+            <tr><td><code>v3_ceil(a)</code></td><td><code>Vec3</code></td><td>Component-wise ceiling</td></tr>
+            <tr><td><code>v3_eq(a, b)</code></td><td><code>b</code></td><td>Exact equality</td></tr>
+            <tr><td><code>v3_nearly_eq(a, b, eps)</code></td><td><code>b</code></td><td>Approximate equality</td></tr>
+            <tr><td><code>v3_is_zero(a)</code></td><td><code>b</code></td><td>True if length squared &lt; 1e-7</td></tr>
+          </tbody>
+        </table></div>
+
+        <pre data-lang="eris"><code>// 3D gravity and movement
+Vec3 pos = v3(0.0, 5.0, 0.0);
+Vec3 vel = v3_zero();
+
+// Apply gravity each frame
+vel = v3_add(vel, v3_mul(v3_down(), 9.81 * dt));
+pos = v3_add(pos, v3_mul(vel, dt));
+
+// Clamp position inside a box
+pos = v3_clamp(pos, v3(-50.0, 0.0, -50.0), v3(50.0, 20.0, 50.0));
+
+// Compute face normal from three triangle vertices
+Vec3 e1 = v3_sub(b_vert, a_vert);
+Vec3 e2 = v3_sub(c_vert, a_vert);
+Vec3 nv = v3_norm(v3_cross(e1, e2));
+
+// Smooth rotation toward a target direction
+forward = v3_slerp(forward, target_dir, cast(ld) (5.0 * dt));
+
+// Is enemy within range?
+chk (v3_dist_sq(player_pos, enemy_pos) lt 25.0) {
+    enemy_attack();
+}</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="bezier"></a>
+        <h2>Bézier Curves</h2>
+        <p>Parametric curves evaluated at parameter <code>t</code> in [0, 1].</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>bezier_q(p0, p1, p2, t)</code></td><td><code>Vec2</code></td><td>Quadratic Bézier point at t</td></tr>
+            <tr><td><code>bezier_q_tan(p0, p1, p2, t)</code></td><td><code>Vec2</code></td><td>Quadratic tangent at t</td></tr>
+            <tr><td><code>bezier_c(p0, p1, p2, p3, t)</code></td><td><code>Vec2</code></td><td>Cubic Bézier point at t</td></tr>
+            <tr><td><code>bezier_c_tan(p0, p1, p2, p3, t)</code></td><td><code>Vec2</code></td><td>Cubic tangent at t</td></tr>
+            <tr><td><code>catmull_rom2(p0, p1, p2, p3, t)</code></td><td><code>Vec2</code></td><td>Catmull-Rom spline — passes through p1 and p2</td></tr>
+            <tr><td><code>bezier3_q(p0, p1, p2, t)</code></td><td><code>Vec3</code></td><td>3D quadratic Bézier</td></tr>
+            <tr><td><code>bezier3_q_tan(p0, p1, p2, t)</code></td><td><code>Vec3</code></td><td>3D quadratic tangent</td></tr>
+            <tr><td><code>bezier3_c(p0, p1, p2, p3, t)</code></td><td><code>Vec3</code></td><td>3D cubic Bézier</td></tr>
+            <tr><td><code>bezier3_c_tan(p0, p1, p2, p3, t)</code></td><td><code>Vec3</code></td><td>3D cubic tangent</td></tr>
+            <tr><td><code>catmull_rom3(p0, p1, p2, p3, t)</code></td><td><code>Vec3</code></td><td>3D Catmull-Rom spline</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>// Draw a quadratic arc in 32 segments
+Vec2 p0 = v2(100.0, 400.0);
+Vec2 p1 = v2(400.0,  50.0);   // control point (not on curve)
+Vec2 p2 = v2(700.0, 400.0);
+
+Vec2 prev = bezier_q(p0, p1, p2, 0.0);
+flp (i k = 1; k lte 32; k++) {
+    f t    = cast(f) k / 32.0;
+    Vec2 curr = bezier_q(p0, p1, p2, cast(ld) t);
+    draw_line(cast(i) prev.x, cast(i) prev.y,
+              cast(i) curr.x, cast(i) curr.y, COL_WHITE);
+    prev = curr;
+}
+
+// Animate a projectile along a cubic arc
+f t    = cast(f) clamp(elapsed / flight_time, 0.0, 1.0);
+Vec2 proj = bezier_c(launch, ctrl1, ctrl2, land, cast(ld) t);
+
+// Orient sprite in the direction of travel
+Vec2 tan  = bezier_c_tan(launch, ctrl1, ctrl2, land, cast(ld) t);
+f   ang   = cast(f) v2_angle(tan);
+
+// Camera following a smooth waypoint path
+Vec2 cam = catmull_rom2(wp[k-1], wp[k], wp[k+1], wp[k+2], cast(ld) seg_t);</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="polynomials"></a>
+        <h2>Polynomials</h2>
+        <p>Coefficients stored in a <code>ld[]</code> from lowest to highest degree; evaluated with Horner's method.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>poly_eval(coeffs[], x)</code></td><td><code>ld</code></td><td>Evaluate polynomial at x</td></tr>
+            <tr><td><code>poly_deriv_eval(coeffs[], x)</code></td><td><code>ld</code></td><td>Evaluate the derivative at x</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>// p(x) = 1 + 2x + x²  (x+1)²
+ld[] poly;
+arr_push(poly, 1.0);   // constant
+arr_push(poly, 2.0);   // coefficient of x
+arr_push(poly, 1.0);   // coefficient of x²
+
+ld val   = poly_eval(poly, 3.0);        // → 16
+ld slope = poly_deriv_eval(poly, 3.0);  // → 8
+
+// Build a custom easing curve as a polynomial (smoothstep)
+ld[] ease;
+arr_push(ease, 0.0);   arr_push(ease, 0.0);
+arr_push(ease, 3.0);   arr_push(ease, -2.0);   // 3t² - 2t³
+f t_out = cast(f) poly_eval(ease, cast(ld) t_in);</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="finite-diff"></a>
+        <h2>Finite Differences</h2>
+        <p>Numerical differentiation from sampled data. Higher-order methods give better accuracy for smooth signals.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>deriv_fwd(y0, y1, h)</code></td><td><code>ld</code></td><td>Forward: (y1 − y0) / h — O(h)</td></tr>
+            <tr><td><code>deriv_back(ym1, y0, h)</code></td><td><code>ld</code></td><td>Backward: (y0 − ym1) / h — O(h)</td></tr>
+            <tr><td><code>deriv_cent(ym1, yp1, h)</code></td><td><code>ld</code></td><td>Central: (yp1 − ym1) / (2h) — O(h²), more accurate</td></tr>
+            <tr><td><code>deriv2_cent(ym1, y0, yp1, h)</code></td><td><code>ld</code></td><td>Second derivative via central differences</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>// Estimate velocity and acceleration from position samples
+ld p_prev = 10.2;   // position last frame
+ld p_curr = 10.7;   // position this frame
+ld p_next = 11.5;   // position next frame (predicted or buffered)
+ld h      = cast(ld) dt;
+
+ld vel   = deriv_cent(p_prev, p_next, h);
+ld accel = deriv2_cent(p_prev, p_curr, p_next, h);</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="integration"></a>
+        <h2>Numerical Integration</h2>
+        <p>Both functions take a <code>ld[]</code> of evenly-spaced samples and a step size <code>dx</code>.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>integrate_trap(y[], dx)</code></td><td><code>ld</code></td><td>Trapezoidal rule — O(h²)</td></tr>
+            <tr><td><code>integrate_simp(y[], dx)</code></td><td><code>ld</code></td><td>Simpson's 1/3 rule — O(h⁴), exact for cubics. Requires odd sample count.</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>// Total distance from a speed profile sampled every 0.1 seconds
+ld[] speeds;
+flp (i k = 0; k lte 100; k++) {
+    ld t = k * 0.1;
+    arr_push(speeds, sin(t) * 50.0 + 50.0);
+}
+ld total_dist = integrate_simp(speeds, 0.1);
+out "distance travelled:", cast(f) total_dist;</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="mat2"></a>
+        <h2>Mat2</h2>
+        <p>Row-major 2×2 matrix. Useful for 2D rotations and scaling without carrying a full Mat4.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>mat2_id()</code></td><td><code>Mat2</code></td><td>Identity matrix</td></tr>
+            <tr><td><code>mat2_zero()</code></td><td><code>Mat2</code></td><td>Zero matrix</td></tr>
+            <tr><td><code>mat2_rot(angle)</code></td><td><code>Mat2</code></td><td>2D rotation by angle radians</td></tr>
+            <tr><td><code>mat2_scale(sx, sy)</code></td><td><code>Mat2</code></td><td>Non-uniform scale</td></tr>
+            <tr><td><code>mat2_mul(a, b)</code></td><td><code>Mat2</code></td><td>Matrix multiplication</td></tr>
+            <tr><td><code>mat2_inv(m)</code></td><td><code>Mat2</code></td><td>Inverse; zero matrix if singular</td></tr>
+            <tr><td><code>mat2_transpose(m)</code></td><td><code>Mat2</code></td><td>Transpose</td></tr>
+            <tr><td><code>mat2_det(m)</code></td><td><code>ld</code></td><td>Determinant</td></tr>
+            <tr><td><code>mat2_get(m, row, col)</code></td><td><code>ld</code></td><td>Read element at (row, col), 0-indexed</td></tr>
+            <tr><td><code>mat2_mul_v2(m, v)</code></td><td><code>Vec2</code></td><td>Transform a Vec2 by the matrix</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>// Rotate a vector by 45°
+Mat2 rot = mat2_rot(cast(ld) to_rad(45.0));
+Vec2 pt  = v2(1.0, 0.0);
+Vec2 out = mat2_mul_v2(rot, pt);   // ≈ (0.707, 0.707)
+
+// Combine scale then rotate: first scale, then rotate
+Mat2 scl  = mat2_scale(2.0, 0.5);
+Mat2 xfrm = mat2_mul(rot, scl);
+Vec2 result = mat2_mul_v2(xfrm, pt);
+
+// Spinning sprite  -  accumulate angle each frame
+raw { static double g_spin = 0.0; }
+g_spin += cast(d) (dt * 2.0);
+Mat2 spin_mat = mat2_rot(g_spin);
+
+// Transform all sprite corners for drawing
+Vec2 corners[4];  // defined elsewhere
+flp (i k = 0; k lt 4; k++) {
+    corners[k] = v2_add(mat2_mul_v2(spin_mat, corners[k]), centre);
+}</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="mat3"></a>
+        <h2>Mat3</h2>
+        <p>Row-major 3×3 matrix. Used for pure 3D rotations and normal matrix transforms.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>mat3_id()</code></td><td><code>Mat3</code></td><td>Identity matrix</td></tr>
+            <tr><td><code>mat3_zero()</code></td><td><code>Mat3</code></td><td>Zero matrix</td></tr>
+            <tr><td><code>mat3_rot_x(a)</code></td><td><code>Mat3</code></td><td>Rotation around the X axis</td></tr>
+            <tr><td><code>mat3_rot_y(a)</code></td><td><code>Mat3</code></td><td>Rotation around the Y axis</td></tr>
+            <tr><td><code>mat3_rot_z(a)</code></td><td><code>Mat3</code></td><td>Rotation around the Z axis</td></tr>
+            <tr><td><code>mat3_scale(sx, sy, sz)</code></td><td><code>Mat3</code></td><td>Non-uniform scale</td></tr>
+            <tr><td><code>mat3_mul(a, b)</code></td><td><code>Mat3</code></td><td>Matrix multiplication</td></tr>
+            <tr><td><code>mat3_inv(m)</code></td><td><code>Mat3</code></td><td>Inverse</td></tr>
+            <tr><td><code>mat3_transpose(m)</code></td><td><code>Mat3</code></td><td>Transpose</td></tr>
+            <tr><td><code>mat3_det(m)</code></td><td><code>ld</code></td><td>Determinant</td></tr>
+            <tr><td><code>mat3_get(m, row, col)</code></td><td><code>ld</code></td><td>Read element at (row, col)</td></tr>
+            <tr><td><code>mat3_mul_v3(m, v)</code></td><td><code>Vec3</code></td><td>Transform a Vec3 by the matrix</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>// Euler rotation: yaw around Y, then pitch around X
+Mat3 ry  = mat3_rot_y(cast(ld) to_rad(yaw_deg));
+Mat3 rx  = mat3_rot_x(cast(ld) to_rad(pitch_deg));
+Mat3 rot = mat3_mul(ry, rx);
+
+// Rotate the forward direction vector
+Vec3 fwd     = v3_fwd();
+Vec3 facing  = mat3_mul_v3(rot, fwd);
+
+// Normal matrix: transpose of the inverse of the upper-left 3×3 of the model matrix
+// (used to correctly transform surface normals when the model is non-uniformly scaled)
+Mat3 normal_mat = mat3_transpose(mat3_inv(model_rotation));</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="mat4"></a>
+        <h2>Mat4</h2>
+        <p>Row-major 4×4 matrix. The primary 3D transform type — includes projection, view, and combined TRS.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>mat4_id()</code></td><td><code>Mat4</code></td><td>Identity matrix</td></tr>
+            <tr><td><code>mat4_translate(tx, ty, tz)</code></td><td><code>Mat4</code></td><td>Translation matrix</td></tr>
+            <tr><td><code>mat4_scale(sx, sy, sz)</code></td><td><code>Mat4</code></td><td>Scale matrix</td></tr>
+            <tr><td><code>mat4_rot_x(a)</code></td><td><code>Mat4</code></td><td>Rotation around X axis</td></tr>
+            <tr><td><code>mat4_rot_y(a)</code></td><td><code>Mat4</code></td><td>Rotation around Y axis</td></tr>
+            <tr><td><code>mat4_rot_z(a)</code></td><td><code>Mat4</code></td><td>Rotation around Z axis</td></tr>
+            <tr><td><code>mat4_rot_axis(axis, angle)</code></td><td><code>Mat4</code></td><td>Rotation around an arbitrary Vec3 axis</td></tr>
+            <tr><td><code>mat4_mul(a, b)</code></td><td><code>Mat4</code></td><td>Matrix multiplication</td></tr>
+            <tr><td><code>mat4_inv(m)</code></td><td><code>Mat4</code></td><td>Inverse; returns identity if singular</td></tr>
+            <tr><td><code>mat4_transpose(m)</code></td><td><code>Mat4</code></td><td>Transpose</td></tr>
+            <tr><td><code>mat4_get(m, row, col)</code></td><td><code>ld</code></td><td>Read element at (row, col)</td></tr>
+            <tr><td><code>mat4_mul_pt(m, v)</code></td><td><code>Vec3</code></td><td>Transform point — w=1, translation applies</td></tr>
+            <tr><td><code>mat4_mul_dir(m, v)</code></td><td><code>Vec3</code></td><td>Transform direction — w=0, translation ignored</td></tr>
+            <tr><td><code>mat4_perspective(fov_y, aspect, near, far)</code></td><td><code>Mat4</code></td><td>Perspective projection</td></tr>
+            <tr><td><code>mat4_ortho(l, r, b, t, near, far)</code></td><td><code>Mat4</code></td><td>Orthographic projection</td></tr>
+            <tr><td><code>mat4_look_at(eye, target, up)</code></td><td><code>Mat4</code></td><td>View matrix from camera eye, target, and up Vec3</td></tr>
+            <tr><td><code>mat4_trs(translate, rotation_q, scale)</code></td><td><code>Mat4</code></td><td>Combined TRS from Vec3 + Quat + Vec3</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>// Classic MVP matrix setup
+Vec3 eye    = v3(0.0, 5.0, -10.0);
+Vec3 target = v3_zero();
+Vec3 up     = v3_up();
+
+Mat4 view = mat4_look_at(eye, target, up);
+Mat4 proj = mat4_perspective(cast(ld) to_rad(60.0), 800.0/600.0, 0.1, 1000.0);
+
+// Model matrix: position (2,0,0), 45° around Y, scaled ×2
+Quat qv   = quat_from_axis_angle(v3_up(), cast(ld) to_rad(45.0));
+Mat4 mdl  = mat4_trs(v3(2.0, 0.0, 0.0), qv, v3_mul(v3_one(), 2.0));
+Mat4 mvp  = mat4_mul(proj, mat4_mul(view, mdl));
+
+// Transform a world point into clip space
+Vec3 world_pt = v3(1.0, 0.0, 0.0);
+Vec3 clip_pt  = mat4_mul_pt(mvp, world_pt);</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="quat"></a>
+        <h2>Quat</h2>
+        <p>Unit quaternions for 3D rotation. Fields <code>x</code>, <code>y</code>, <code>z</code>, <code>w</code> — w is the scalar part.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>quat_id()</code></td><td><code>Quat</code></td><td>Identity — no rotation</td></tr>
+            <tr><td><code>quat_from_axis_angle(axis, angle)</code></td><td><code>Quat</code></td><td>Rotate angle radians around axis Vec3</td></tr>
+            <tr><td><code>quat_from_euler(pitch, yaw, roll)</code></td><td><code>Quat</code></td><td>From Euler angles — see axis mapping below</td></tr>
+            <tr><td><code>quat_mul(a, b)</code></td><td><code>Quat</code></td><td>Concatenate two rotations</td></tr>
+            <tr><td><code>quat_inv(q)</code></td><td><code>Quat</code></td><td>Inverse rotation</td></tr>
+            <tr><td><code>quat_conjugate(q)</code></td><td><code>Quat</code></td><td>Conjugate (= inverse for unit quaternions)</td></tr>
+            <tr><td><code>quat_norm(q)</code></td><td><code>Quat</code></td><td>Normalise to unit length</td></tr>
+            <tr><td><code>quat_dot(a, b)</code></td><td><code>ld</code></td><td>Dot product</td></tr>
+            <tr><td><code>quat_slerp(a, b, t)</code></td><td><code>Quat</code></td><td>Spherical interpolation — constant angular velocity</td></tr>
+            <tr><td><code>quat_apply(q, v)</code></td><td><code>Vec3</code></td><td>Rotate Vec3 v by quaternion q</td></tr>
+            <tr><td><code>quat_to_mat4(q)</code></td><td><code>Mat4</code></td><td>Convert to rotation Mat4</td></tr>
+            <tr><td><code>quat_from_mat4(m)</code></td><td><code>Quat</code></td><td>Extract quaternion from rotation Mat4</td></tr>
+            <tr><td><code>quat_angle(q)</code></td><td><code>ld</code></td><td>Total rotation angle in radians</td></tr>
+            <tr><td><code>quat_axis(q)</code></td><td><code>Vec3</code></td><td>Rotation axis</td></tr>
+          </tbody>
+        </table></div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>quat_from_euler param</th><th>Axis</th></tr></thead>
+          <tbody>
+            <tr><td><code>pitch</code></td><td>Y</td></tr>
+            <tr><td><code>yaw</code></td><td>Z</td></tr>
+            <tr><td><code>roll</code></td><td>X</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>raw { static double g_angle = 0.0; }
+
+// Spin object continuously
+g_angle = cast(d) wrap(g_angle + dt * 1.5, 0.0, tau());
+Quat spin = quat_from_axis_angle(v3_up(), g_angle);
+
+// Smooth camera rotation toward a target
+Quat target_rot = quat_from_axis_angle(v3_up(), cast(ld) to_rad(90.0));
+cam_rot = quat_slerp(cam_rot, target_rot, cast(ld) (5.0 * dt));
+
+// Rotate a direction vector
+Vec3 facing = quat_apply(cam_rot, v3_fwd());
+
+// Build a model matrix from position, orientation, and scale
+Vec3 pos   = v3(2.0, 0.0, 0.0);
+Vec3 scale = v3(1.0, 1.0, 1.0);
+Mat4 model = mat4_trs(pos, spin, scale);</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="aabb"></a>
+        <h2>AABB (2D)</h2>
+        <p>Axis-aligned bounding box stored as centre + half-extents. <code>hw</code> = half-width, <code>hh</code> = half-height.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>aabb(cx, cy, hw, hh)</code></td><td><code>AABB</code></td><td>Construct from centre and half-extents</td></tr>
+            <tr><td><code>aabb_from_tl(x, y, w, h)</code></td><td><code>AABB</code></td><td>Construct from top-left corner and full size</td></tr>
+            <tr><td><code>aabb_overlaps(a, b)</code></td><td><code>b</code></td><td>True if two boxes intersect</td></tr>
+            <tr><td><code>aabb_contains_pt(box, pt)</code></td><td><code>b</code></td><td>True if Vec2 point is inside</td></tr>
+            <tr><td><code>aabb_contains_aabb(outer, inner)</code></td><td><code>b</code></td><td>True if outer fully contains inner</td></tr>
+            <tr><td><code>aabb_penetration(a, b)</code></td><td><code>Vec2</code></td><td>Overlap vector</td></tr>
+            <tr><td><code>aabb_mtv(a, b)</code></td><td><code>Vec2</code></td><td>Minimum translation vector to separate a from b</td></tr>
+            <tr><td><code>aabb_move(box, delta)</code></td><td><code>AABB</code></td><td>Translate by Vec2</td></tr>
+            <tr><td><code>aabb_expand(box, amount)</code></td><td><code>AABB</code></td><td>Grow uniformly in all directions</td></tr>
+            <tr><td><code>aabb_union(a, b)</code></td><td><code>AABB</code></td><td>Smallest box containing both</td></tr>
+            <tr><td><code>aabb_centre(box)</code></td><td><code>Vec2</code></td><td>Centre point</td></tr>
+            <tr><td><code>aabb_size(box)</code></td><td><code>Vec2</code></td><td>Full width and height</td></tr>
+            <tr><td><code>aabb_min(box)</code></td><td><code>Vec2</code></td><td>Top-left corner</td></tr>
+            <tr><td><code>aabb_max(box)</code></td><td><code>Vec2</code></td><td>Bottom-right corner</td></tr>
+            <tr><td><code>aabb_left(box)</code></td><td><code>ld</code></td><td>Left edge X</td></tr>
+            <tr><td><code>aabb_right(box)</code></td><td><code>ld</code></td><td>Right edge X</td></tr>
+            <tr><td><code>aabb_top(box)</code></td><td><code>ld</code></td><td>Top edge Y</td></tr>
+            <tr><td><code>aabb_bottom(box)</code></td><td><code>ld</code></td><td>Bottom edge Y</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>// Player–tile collision and separation
+AABB player = aabb(cast(ld) px, cast(ld) py, 12.0, 16.0);
+AABB tile   = aabb_from_tl(cast(ld) tx * 16, cast(ld) ty * 16, 16.0, 16.0);
+
+chk (aabb_overlaps(player, tile)) {
+    Vec2 mtv = aabb_mtv(player, tile);
+    px += cast(f) mtv.x;
+    py += cast(f) mtv.y;
+
+    // Zero out velocity on the resolved axis
+    chk (abso(mtv.x) gt abso(mtv.y)) { vel_x = 0.0; }
+    el { vel_y = 0.0; on_ground = true; }
+}
+
+// Mouse hover detection for UI button
+Vec2 cursor = v2(cast(ld) input_mouse_x(), cast(ld) input_mouse_y());
+AABB btn    = aabb_from_tl(200.0, 150.0, 120.0, 36.0);
+u btn_col   = aabb_contains_pt(btn, cursor) ? COL_LTGRAY : COL_GRAY;
+draw_rect_fill(200, 150, 120, 36, btn_col);</code></pre>
+      </div>
+
+      <div class="section">
+        <a class="section-anchor" id="circle"></a>
+        <h2>Circle</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>circle(cx, cy, r)</code></td><td><code>Circle</code></td><td>Construct from centre and radius</td></tr>
+            <tr><td><code>circle_move(cv, delta)</code></td><td><code>Circle</code></td><td>Translate by Vec2</td></tr>
+            <tr><td><code>circle_centre(cv)</code></td><td><code>Vec2</code></td><td>Centre point</td></tr>
+            <tr><td><code>circle_overlaps(a, b)</code></td><td><code>b</code></td><td>True if two circles intersect</td></tr>
+            <tr><td><code>circle_contains_pt(cv, pt)</code></td><td><code>b</code></td><td>True if Vec2 point is inside</td></tr>
+            <tr><td><code>circle_mtv(a, b)</code></td><td><code>Vec2</code></td><td>MTV to push circle a out of circle b</td></tr>
+            <tr><td><code>circle_aabb_overlaps(cv, box)</code></td><td><code>b</code></td><td>True if circle and AABB intersect</td></tr>
+            <tr><td><code>circle_aabb_mtv(cv, box)</code></td><td><code>Vec2</code></td><td>MTV to push circle out of AABB</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>Circle player_hit = circle(cast(ld) px, cast(ld) py, 10.0);
+
+// Bullet-enemy hit detection
+flp (i k = 0; k lt arr_size(enemies); k++) {
+    Circle enemy_hit = circle(cast(ld) enemies[k].xv,
+                              cast(ld) enemies[k].yv, 8.0);
+    chk (circle_overlaps(player_hit, enemy_hit)) {
+        take_damage(10);
+        Vec2 push = circle_mtv(player_hit, enemy_hit);
+        px += cast(f) push.x;
+        py += cast(f) push.y;
+    }
+}
+
+// Coin pickup area
+Vec2 ppos   = v2(cast(ld) px, cast(ld) py);
+Circle coin = circle(cast(ld) coin_x, cast(ld) coin_y, 22.0);
+chk (circle_contains_pt(coin, ppos)) { collect_coin(); sfx_coin(); }</code></pre>
+      </div>
+
+      <div class="section">
+        <a class="section-anchor" id="body2d"></a>
+        <h2>Body2D</h2>
+        <p>Simple rigid body: position, velocity, mass, and frame-rate-independent exponential drag.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>body2d(px, py, mass, drag)</code></td><td><code>Body2D</code></td><td>Construct at position with mass and drag coefficient [0,1]</td></tr>
+            <tr><td><code>body_impulse(body, ix, iy)</code></td><td><code>v</code></td><td>Instantly add to velocity</td></tr>
+            <tr><td><code>body_force(body, fx, fy, dt)</code></td><td><code>v</code></td><td>Apply continuous force over dt</td></tr>
+            <tr><td><code>body_update(body, dt)</code></td><td><code>v</code></td><td>Integrate position, apply drag</td></tr>
+            <tr><td><code>body_limit_speed(body, max)</code></td><td><code>v</code></td><td>Clamp velocity magnitude</td></tr>
+            <tr><td><code>body_pos(body)</code></td><td><code>Vec2</code></td><td>Current position</td></tr>
+            <tr><td><code>body_vel(body)</code></td><td><code>Vec2</code></td><td>Current velocity</td></tr>
+            <tr><td><code>body_speed(body)</code></td><td><code>ld</code></td><td>Speed (magnitude of velocity)</td></tr>
+            <tr><td><code>body_aabb(body, hw, hh)</code></td><td><code>AABB</code></td><td>AABB centred on body</td></tr>
+            <tr><td><code>body_circle(body, r)</code></td><td><code>Circle</code></td><td>Circle centred on body</td></tr>
+            <tr><td><code>resolve_elastic(a, b, mtv, restitution)</code></td><td><code>v</code></td><td>Elastic collision response</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>Body2D player = body2d(400.0, 300.0, 1.0, 0.06);
+
+lp (win_is_open()) {
+    f dt = time_delta();
+
+    // Apply thrust from WASD
+    f thrust = 500.0;
+    chk (input_held(Key.KEY_W)) { body_force(player, 0.0,   -thrust, dt); }
+    chk (input_held(Key.KEY_S)) { body_force(player, 0.0,    thrust, dt); }
+    chk (input_held(Key.KEY_A)) { body_force(player, -thrust, 0.0,   dt); }
+    chk (input_held(Key.KEY_D)) { body_force(player,  thrust, 0.0,   dt); }
+
+    // Jump
+    chk (input_pressed(Key.KEY_SPACE) and on_ground) {
+        body_impulse(player, 0.0, -380.0);
+    }
+
+    body_limit_speed(player, 320.0);
+    body_update(player, dt);
+
+    Vec2 pos = body_pos(player);
+    draw_rect_fill(cast(i)pos.x - 12, cast(i)pos.y - 16, 24, 32, COL_CYAN);
+}</code></pre>
+      </div>
+
+      <div class="section">
+        <a class="section-anchor" id="ray2d"></a>
+        <h2>Ray Casting (2D)</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>ray_vs_aabb(ox, oy, dx, dy, box)</code></td><td><code>RayHit</code></td><td>Ray against AABB</td></tr>
+            <tr><td><code>ray_vs_circle(ox, oy, dx, dy, circ)</code></td><td><code>RayHit</code></td><td>Ray against Circle</td></tr>
+            <tr><td><code>ray_hit_none()</code></td><td><code>RayHit</code></td><td>Construct a miss result</td></tr>
+          </tbody>
+        </table></div>
+        <p><code>RayHit</code> fields: <code>hit</code> → <code>b</code> &nbsp;|&nbsp; <code>t</code> → <code>ld</code> distance along ray &nbsp;|&nbsp; <code>nx</code> / <code>ny</code> → <code>ld</code> surface normal.</p>
+        <pre data-lang="eris"><code>// Line of sight: does a wall block the path from player to enemy?
+f lx = enemy_x - px;
+f ly = enemy_y - py;
+RayHit sight = ray_vs_aabb(cast(ld)px, cast(ld)py,
+                            cast(ld)lx, cast(ld)ly, wall_box);
+chk (not sight.hit) {
+    enemy_alert = true;   // clear line of sight  -  enemy sees player
+}
+
+// Laser beam  -  find impact point and spawn particles
+f aim_dx = cast(f) cos(aim_ang);
+f aim_dy = cast(f) sin(aim_ang);
+RayHit laser = ray_vs_aabb(gun_x, gun_y, aim_dx, aim_dy, target_box);
+chk (laser.hit) {
+    f hx = gun_x + aim_dx * cast(f) laser.t;
+    f hy = gun_y + aim_dy * cast(f) laser.t;
+    particles_burst(cast(i)hx, cast(i)hy, 10, 80.0, 0.3, 2, COL_ORANGE);
+    draw_line(cast(i)gun_x, cast(i)gun_y, cast(i)hx, cast(i)hy, COL_RED);
+}</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="aabb3"></a>
+        <h2>AABB3</h2>
+        <p>3D axis-aligned bounding box, stored as centre + half-extents.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>aabb3(cx, cy, cz, hw, hh, hd)</code></td><td><code>AABB3</code></td><td>Construct from centre and half-extents</td></tr>
+            <tr><td><code>aabb3_from_tl(x, y, z, w, h, d)</code></td><td><code>AABB3</code></td><td>Construct from min-corner and full dimensions</td></tr>
+            <tr><td><code>aabb3_overlaps(a, b)</code></td><td><code>b</code></td><td>True if two boxes intersect</td></tr>
+            <tr><td><code>aabb3_contains_pt(box, pt)</code></td><td><code>b</code></td><td>True if Vec3 point is inside</td></tr>
+            <tr><td><code>aabb3_mtv(a, b)</code></td><td><code>Vec3</code></td><td>MTV to separate a from b</td></tr>
+            <tr><td><code>aabb3_move(box, delta)</code></td><td><code>AABB3</code></td><td>Translate by Vec3</td></tr>
+            <tr><td><code>aabb3_expand(box, amount)</code></td><td><code>AABB3</code></td><td>Grow uniformly</td></tr>
+            <tr><td><code>aabb3_centre(box)</code></td><td><code>Vec3</code></td><td>Centre point</td></tr>
+            <tr><td><code>aabb3_size(box)</code></td><td><code>Vec3</code></td><td>Full dimensions</td></tr>
+            <tr><td><code>aabb3_left(box)</code></td><td><code>ld</code></td><td>−X face</td></tr>
+            <tr><td><code>aabb3_right(box)</code></td><td><code>ld</code></td><td>+X face</td></tr>
+            <tr><td><code>aabb3_top(box)</code></td><td><code>ld</code></td><td>+Y face</td></tr>
+            <tr><td><code>aabb3_bottom(box)</code></td><td><code>ld</code></td><td>−Y face</td></tr>
+            <tr><td><code>aabb3_front(box)</code></td><td><code>ld</code></td><td>+Z face</td></tr>
+            <tr><td><code>aabb3_back(box)</code></td><td><code>ld</code></td><td>−Z face</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>// 3D player–platform collision
+AABB3 player   = aabb3(cast(ld)px, cast(ld)py, cast(ld)pz, 0.4, 0.9, 0.4);
+AABB3 platform = aabb3_from_tl(-5.0, -1.0, -5.0, 10.0, 1.0, 10.0);
+
+chk (aabb3_overlaps(player, platform)) {
+    Vec3 mtv = aabb3_mtv(player, platform);
+    px += cast(f) mtv.x;
+    py += cast(f) mtv.y;
+    pz += cast(f) mtv.z;
+    chk (mtv.y gt 0.0) { vel_y = 0.0; on_ground = true; }
+}</code></pre>
+      </div>
+
+      <div class="section">
+        <a class="section-anchor" id="sphere"></a>
+        <h2>Sphere</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>sphere(cx, cy, cz, r)</code></td><td><code>Sphere</code></td><td>Construct from centre and radius</td></tr>
+            <tr><td><code>sphere_move3(sv, delta)</code></td><td><code>Sphere</code></td><td>Translate by Vec3</td></tr>
+            <tr><td><code>sphere_centre3(sv)</code></td><td><code>Vec3</code></td><td>Centre point</td></tr>
+            <tr><td><code>sphere_overlaps3(a, b)</code></td><td><code>b</code></td><td>True if two spheres intersect</td></tr>
+            <tr><td><code>sphere_contains_pt3(sv, pt)</code></td><td><code>b</code></td><td>True if Vec3 point is inside</td></tr>
+            <tr><td><code>sphere_mtv3(a, b)</code></td><td><code>Vec3</code></td><td>MTV to separate a from b</td></tr>
+            <tr><td><code>sphere_aabb3_overlaps(sv, box)</code></td><td><code>b</code></td><td>True if sphere and AABB3 intersect</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>// Separate two enemy spheres when they overlap
+Sphere ea = sphere(cast(ld)eax, cast(ld)eay, cast(ld)eaz, 1.0);
+Sphere eb = sphere(cast(ld)ebx, cast(ld)eby, cast(ld)ebz, 1.0);
+
+chk (sphere_overlaps3(ea, eb)) {
+    Vec3 push = sphere_mtv3(ea, eb);
+    eax -= cast(f)(push.x * 0.5);  eaz -= cast(f)(push.z * 0.5);
+    ebx += cast(f)(push.x * 0.5);  ebz += cast(f)(push.z * 0.5);
+}</code></pre>
+      </div>
+
+      <div class="section">
+        <a class="section-anchor" id="plane3"></a>
+        <h2>Plane3</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>plane3_from_pt_normal(pt, n)</code></td><td><code>Plane3</code></td><td>Construct from a point on the plane and unit normal</td></tr>
+            <tr><td><code>plane3_from_pts(a, b, c)</code></td><td><code>Plane3</code></td><td>Construct from three coplanar points</td></tr>
+            <tr><td><code>plane3_dist(pl, pt)</code></td><td><code>ld</code></td><td>Signed distance — negative means behind the plane</td></tr>
+            <tr><td><code>plane3_side(pl, pt)</code></td><td><code>i</code></td><td>Which side: −1, 0, or 1</td></tr>
+            <tr><td><code>plane3_project_pt(pl, pt)</code></td><td><code>Vec3</code></td><td>Nearest point on the plane to pt</td></tr>
+            <tr><td><code>plane3_normal(pl)</code></td><td><code>Vec3</code></td><td>Unit normal of the plane</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>// Keep objects above the ground plane
+Plane3 ground = plane3_from_pt_normal(v3_zero(), v3_up());
+
+flp (i k = 0; k lt arr_size(balls); k++) {
+    Vec3 pos  = body3d_pos(balls[k]);
+    ld dist   = plane3_dist(ground, pos);
+    chk (dist lt 0.5) {
+        // Move up so sphere (radius 0.5) sits on the plane
+        pos.y += cast(f)(0.5 - dist);
+        // Reflect vertical velocity (bounce)
+        vel_y = abso(vel_y) * 0.75;
+    }
+}</code></pre>
+      </div>
+
+      <div class="section">
+        <a class="section-anchor" id="body3d"></a>
+        <h2>Body3D</h2>
+        <p>3D rigid body. Drag is frame-rate-independent: velocity scales by <code>(1 − drag)^dt</code> each frame.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>body3d(px, py, pz, mass, drag)</code></td><td><code>Body3D</code></td><td>Construct at position with mass and drag</td></tr>
+            <tr><td><code>body3d_impulse(bv, ix, iy, iz)</code></td><td><code>v</code></td><td>Instantly add to velocity</td></tr>
+            <tr><td><code>body3d_force(bv, fx, fy, fz, dt)</code></td><td><code>v</code></td><td>Apply continuous force over dt</td></tr>
+            <tr><td><code>body3d_gravity(bv, g, dt)</code></td><td><code>v</code></td><td>Apply downward gravity of g m/s²</td></tr>
+            <tr><td><code>body3d_update(bv, dt)</code></td><td><code>v</code></td><td>Integrate position, apply drag</td></tr>
+            <tr><td><code>body3d_limit_speed(bv, max)</code></td><td><code>v</code></td><td>Clamp speed</td></tr>
+            <tr><td><code>body3d_pos(bv)</code></td><td><code>Vec3</code></td><td>Current position</td></tr>
+            <tr><td><code>body3d_vel(bv)</code></td><td><code>Vec3</code></td><td>Current velocity</td></tr>
+            <tr><td><code>body3d_speed(bv)</code></td><td><code>ld</code></td><td>Speed (magnitude of velocity)</td></tr>
+            <tr><td><code>body3d_sphere(bv, r)</code></td><td><code>Sphere</code></td><td>Sphere hitbox centred on body</td></tr>
+            <tr><td><code>body3d_aabb3(bv, hw, hh, hd)</code></td><td><code>AABB3</code></td><td>AABB hitbox centred on body</td></tr>
+            <tr><td><code>resolve3d_elastic(a, b, mtv, restitution)</code></td><td><code>v</code></td><td>Elastic collision response</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>Body3D ball = body3d(0.0, 8.0, 0.0, 1.0, 0.01);
+
+lp (win_is_open()) {
+    f dt = time_delta();
+
+    body3d_gravity(ball, 9.81, dt);
+    body3d_update(ball, dt);
+
+    Vec3 pos = body3d_pos(ball);
+    Vec3 vel = body3d_vel(ball);
+
+    // Bounce off floor (y = 0)
+    chk (pos.y lt 0.5) {
+        body3d_impulse(ball, 0.0, cast(f)(abso(vel.y) * 0.8), 0.0);
+    }
+}
+</code></pre>
+      </div>
+
+      <div class="section">
+        <a class="section-anchor" id="ray3d"></a>
+        <h2>Ray3 / RayHit3</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>ray3(ox, oy, oz, dx, dy, dz)</code></td><td><code>Ray3</code></td><td>Construct from origin and direction components</td></tr>
+            <tr><td><code>ray3_from_pts(origin, target)</code></td><td><code>Ray3</code></td><td>Construct from two Vec3 points</td></tr>
+            <tr><td><code>ray3_at(rv, t)</code></td><td><code>Vec3</code></td><td>Point along the ray at parameter t</td></tr>
+            <tr><td><code>ray3_vs_sphere(rv, sp)</code></td><td><code>RayHit3</code></td><td>Ray–Sphere intersection</td></tr>
+            <tr><td><code>ray3_vs_aabb3(rv, box)</code></td><td><code>RayHit3</code></td><td>Ray–AABB3 intersection</td></tr>
+            <tr><td><code>ray3_vs_plane3(rv, pl)</code></td><td><code>RayHit3</code></td><td>Ray–Plane3 intersection</td></tr>
+            <tr><td><code>rayhit3_none()</code></td><td><code>RayHit3</code></td><td>Construct a miss result</td></tr>
+          </tbody>
+        </table></div>
+        <p><code>RayHit3</code> fields: <code>hit</code> → <code>b</code> &nbsp;|&nbsp; <code>t</code> → <code>ld</code> distance &nbsp;|&nbsp; <code>nx</code> / <code>ny</code> / <code>nz</code> → <code>ld</code> surface normal.</p>
+        <pre data-lang="eris"><code>// 3D object picking from camera ray through mouse
+Vec3 ray_orig = camera_pos;
+Vec3 ray_dir  = screen_to_world_ray(mouse_x, mouse_y, view, proj);
+Ray3 pick     = ray3(ray_orig.x, ray_orig.y, ray_orig.z,
+                     ray_dir.x,  ray_dir.y,  ray_dir.z);
+
+i   best_k    = -1;
+ld  best_t    = 1.0e18;
+
+flp (i k = 0; k lt arr_size(objects); k++) {
+    RayHit3 hv = ray3_vs_sphere(pick, body3d_sphere(objects[k], 1.0));
+    chk (hv.hit and hv.t lt best_t) {
+        best_t = hv.t;
+        best_k = k;
+    }
+}
+
+chk (best_k gte 0) {
+    Vec3 hit_pt = ray3_at(pick, best_t);
+    particles_burst(cast(i)hit_pt.x, cast(i)hit_pt.y, 6, 50.0, 0.4, 2, COL_YELLOW);
+}</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="time"></a>
+        <h2>Time</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>time_init()</code></td><td><code>v</code></td><td>Initialise the timer; call once at startup before the game loop</td></tr>
+            <tr><td><code>time_tick()</code></td><td><code>v</code></td><td>Compute delta time; call once at the top of each frame</td></tr>
+            <tr><td><code>time_delta()</code></td><td><code>f</code></td><td>Seconds since last <code>time_tick()</code>, capped at 0.1 s</td></tr>
+            <tr><td><code>time_fps()</code></td><td><code>f</code></td><td>Instantaneous frames per second</td></tr>
+            <tr><td><code>time_ms()</code></td><td><code>f</code></td><td>Milliseconds elapsed since <code>time_init()</code></td></tr>
+            <tr><td><code>time_sec()</code></td><td><code>f</code></td><td>Seconds elapsed since <code>time_init()</code></td></tr>
+            <tr><td><code>time_set_fps(n)</code></td><td><code>v</code></td><td>Target frame-rate cap; 0 = uncapped</td></tr>
+            <tr><td><code>time_frame_begin()</code></td><td><code>v</code></td><td>Record the start of a frame</td></tr>
+            <tr><td><code>time_frame_end()</code></td><td><code>v</code></td><td>Sleep until next frame to hit the target FPS</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>time_init();
+time_set_fps(60);
+
+lp (win_is_open()) {
+    time_frame_begin();
+    time_tick();
+    f dt = time_delta();   // use this for all physics and movement
+
+    // Draw FPS in top-left corner
+    draw_label_int(4, 4, "FPS:", cast(i)time_fps(), 1, COL_LTGRAY);
+
+    // Pulse an element using a sine wave on time_sec()
+    f pulse  = cast(f) abso(sin(time_sec() * 4.0));
+    u col    = color_lerp(COL_WHITE, COL_RED, pulse);
+    draw_circle_fill(400, 300, 20, col);
+
+    // Running clock display
+    i mins = cast(i)(time_sec() / 60.0);
+    i secs = cast(i) fmod_manual(time_sec(), 60.0);
+    s clock_str = fmt(mins) + ":" + fmt(secs);
+    draw_text(10, 580, clock_str, 1, COL_WHITE);
+
+    time_frame_end();
+}</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="rng"></a>
+        <h2>RNG</h2>
+        <p>Deterministic pseudo-random generator. The same seed always produces the same sequence — useful for reproducible world generation.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>rng_seed(n)</code></td><td><code>v</code></td><td>Seed the generator with integer n</td></tr>
+            <tr><td><code>rng_next()</code></td><td><code>i</code></td><td>Raw integer in [0, 99999]</td></tr>
+            <tr><td><code>rng_int(n)</code></td><td><code>i</code></td><td>Random integer in [0, n)</td></tr>
+            <tr><td><code>rng_f()</code></td><td><code>f</code></td><td>Random float in [0.0, 1.0)</td></tr>
+            <tr><td><code>rng_range(lo, hi)</code></td><td><code>f</code></td><td>Random float in [lo, hi)</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>// Seed from clock for variety each run
+rng_seed(cast(i)time_ms());
+
+// Scatter shot  -  5 bullets with random spread
+flp (i k = 0; k lt 5; k++) {
+    f spread = rng_range(-0.25, 0.25);
+    f bx = cast(f) cos(aim_ang + spread) * 500.0;
+    f by = cast(f) sin(aim_ang + spread) * 500.0;
+    spawn_bullet(px, py, bx, by);
+}
+
+// Tiered loot drop
+i roll = rng_int(100);
+chk (roll lt 5)     { drop_item(ITEM_LEGENDARY); }
+el chk (roll lt 25) { drop_item(ITEM_RARE); }
+el chk (roll lt 60) { drop_item(ITEM_COMMON); }
+
+// Shuffle a card deck with Fisher-Yates
+flp (i k = arr_size(deck) - 1; k gt 0; k--) {
+    i j      = rng_int(k + 1);
+    i tmp    = deck[k];
+    deck[k]  = deck[j];
+    deck[j]  = tmp;
+}</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="fileio"></a>
+        <h2>File I/O</h2>
+        <p>All functions return <code>b</code>. Read functions leave the output variable unchanged on failure.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>file_write(path, text)</code></td><td><code>b</code></td><td>Write text to file, overwriting existing content</td></tr>
+            <tr><td><code>file_append(path, text)</code></td><td><code>b</code></td><td>Append text to end of file</td></tr>
+            <tr><td><code>file_append_line(path, line)</code></td><td><code>b</code></td><td>Append a line with trailing newline</td></tr>
+            <tr><td><code>file_read(path, out_s)</code></td><td><code>b</code></td><td>Read entire file into a string variable</td></tr>
+            <tr><td><code>file_read_lines(path, out_arr)</code></td><td><code>b</code></td><td>Read into a <code>s[]</code>, one element per line</td></tr>
+            <tr><td><code>file_write_lines(path, arr)</code></td><td><code>b</code></td><td>Write a <code>s[]</code> to file, one line each</td></tr>
+            <tr><td><code>file_exists(path)</code></td><td><code>b</code></td><td>True if the file exists on disk</td></tr>
+            <tr><td><code>file_size(path)</code></td><td><code>i</code></td><td>Size in bytes, or −1 on failure</td></tr>
+            <tr><td><code>file_copy(src, dst)</code></td><td><code>b</code></td><td>Copy a file</td></tr>
+            <tr><td><code>file_delete(path)</code></td><td><code>b</code></td><td>Delete a file</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>// Append to a runtime debug log
+file_append_line("debug.log", "wave 3 started at " + fmt(cast(i)time_sec()) + "s");
+
+// Load a level from a text file
+s level_src;
+chk (file_read("levels/02.txt", level_src)) {
+    parse_level(level_src);
+} el {
+    out "ERROR: could not load level 02";
+}
+
+// Read a CSV of high scores, one per line
+s[] rows;
+chk (file_read_lines("scores.csv", rows)) {
+    flp (i k = 0; k lt arr_size(rows); k++) {
+        out rows[k];
+    }
+}
+
+// Backup before overwriting
+chk (file_exists("game.sav")) { file_copy("game.sav", "game.bak"); }
+file_write("game.sav", build_save_string());</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="savedata"></a>
+        <h2>Save Data</h2>
+        <p>Typed key-value persistence with atomic writes. Crash-safe. Adding or removing keys never breaks existing save files.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>save_set_i(key, val)</code></td><td><code>v</code></td><td>Store an integer</td></tr>
+            <tr><td><code>save_set_f(key, val)</code></td><td><code>v</code></td><td>Store a float</td></tr>
+            <tr><td><code>save_set_s(key, val)</code></td><td><code>v</code></td><td>Store a string</td></tr>
+            <tr><td><code>save_get_i(key, default)</code></td><td><code>i</code></td><td>Read integer; returns default if missing</td></tr>
+            <tr><td><code>save_get_f(key, default)</code></td><td><code>f</code></td><td>Read float; returns default if missing</td></tr>
+            <tr><td><code>save_get_s(key, default)</code></td><td><code>s</code></td><td>Read string; returns default if missing</td></tr>
+            <tr><td><code>save_has(key)</code></td><td><code>b</code></td><td>True if the key exists in memory</td></tr>
+            <tr><td><code>save_remove(key)</code></td><td><code>v</code></td><td>Delete a key from memory</td></tr>
+            <tr><td><code>save_clear()</code></td><td><code>v</code></td><td>Delete all keys from memory (does not touch the file)</td></tr>
+            <tr><td><code>save_write(path)</code></td><td><code>b</code></td><td>Write all in-memory keys to disk atomically</td></tr>
+            <tr><td><code>save_read(path)</code></td><td><code>b</code></td><td>Load keys from disk into memory</td></tr>
+            <tr><td><code>save_count()</code></td><td><code>i</code></td><td>Number of keys currently in memory</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>// Write save on game over
+fn v save_game(i score, f vol, s pname) {
+    save_set_i("score",  score);
+    save_set_f("volume", vol);
+    save_set_s("name",   pname);
+    save_set_i("runs",   save_get_i("runs", 0) + 1);
+    save_write("game.sav");
+}
+
+// Load on startup  -  every key has a safe default
+save_read("game.sav");
+i hi_score   = save_get_i("score",  0);
+f volume     = save_get_f("volume", 1.0);
+s saved_name = save_get_s("name",   "Player");
+i run_num    = save_get_i("runs",   0);
+out "Welcome back,", saved_name, " -  run", run_num;
+
+// Show "Continue" only if a save exists
+chk (save_has("score")) {
+    draw_text(300, 260, "Continue", 2, COL_WHITE);
+}
+
+// New game wipes the save
+save_clear();
+save_write("game.sav");</code></pre>
+        <div class="callout danger">
+          <div class="callout-title">Type contract</div>
+          <p>A key stored with <code>save_set_i</code> will not be returned by <code>save_get_f</code>. The type prefix is baked into the internal key name. Always use the matching getter.</p>
+        </div>
+        <p style="margin-top:12px;">File format on disk: one entry per line as <code>T:key=value</code> (T is <code>i</code>, <code>f</code>, or <code>s</code>). Lines starting with <code>#</code> are comments and are ignored on read.</p>
+      </div>
+
+
+
+      <div class="section">
+        <a class="section-anchor" id="net-overview"></a>
+        <h2>Networking</h2>
+        <p>Built-in non-blocking TCP and UDP sockets plus a blocking HTTP GET helper.
+        Socket handles are small integers (0–15) managed by an internal pool.
+        All socket operations are non-blocking by default — they return immediately
+        and the game loop continues running. Call <code>net_init()</code> once before
+        any other networking call.</p>
+        <div class="callout warn">
+          <div class="callout-title">Platform note</div>
+          <p>On Linux, the networking layer uses POSIX sockets with no extra dependencies.
+          On Windows, it initialises Winsock automatically — no manual <code>WSAStartup</code>
+          is needed. Cross-compiled Windows builds link against <code>ws2_32</code> automatically.</p>
+        </div>
+        <div class="callout danger">
+          <div class="callout-title">Don't call blocking functions in the game loop</div>
+          <p><code>net_http_get</code> is synchronous and will freeze the window while it waits
+          for a response. Use it at startup or in a <code>raw{}</code> C++ thread. All other
+          <code>net_*</code> calls are non-blocking and safe to call every frame.</p>
+        </div>
+      </div>
+
+      <div class="section">
+        <a class="section-anchor" id="net-tcp-client"></a>
+        <h2>TCP — Client</h2>
+        <p>Connects to a remote host. The connect itself is non-blocking; poll
+        <code>net_tcp_connected</code> each frame until it returns <code>true</code>
+        before sending data.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>net_init()</code></td><td><code>v</code></td><td>Initialise the networking subsystem. Safe to call multiple times.</td></tr>
+            <tr><td><code>net_tcp_connect(host, port)</code></td><td><code>i</code></td><td>Begin a non-blocking connection. Returns socket ID ≥ 0, or −1 on failure.</td></tr>
+            <tr><td><code>net_tcp_connected(id)</code></td><td><code>b</code></td><td>True once the connection handshake has completed.</td></tr>
+            <tr><td><code>net_send(id, data)</code></td><td><code>i</code></td><td>Send a string over a TCP socket. Returns bytes sent, or −1.</td></tr>
+            <tr><td><code>net_recv(id, max_bytes)</code></td><td><code>s</code></td><td>Receive up to max_bytes. Returns <code>""</code> if no data is available yet.</td></tr>
+            <tr><td><code>net_recv_ok()</code></td><td><code>b</code></td><td>False if the last <code>net_recv</code> hit a hard error (peer disconnected). True when <code>""</code> just means nothing available.</td></tr>
+            <tr><td><code>net_peer_ip(id)</code></td><td><code>s</code></td><td>Remote IP address string for a connected socket.</td></tr>
+            <tr><td><code>net_peer_port(id)</code></td><td><code>i</code></td><td>Remote port number.</td></tr>
+            <tr><td><code>net_close(id)</code></td><td><code>v</code></td><td>Close the socket and return its ID to the pool.</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>// Connect to a game server and exchange a hello message.
+
+raw {
+    static int    g_sock       = -1;
+    static bool   g_connected  = false;
+    static bool   g_sent_hello = false;
+    static string g_inbox;
+
+    int  sock()        { return g_sock; }
+    bool connected()   { return g_connected; }
+    bool sent_hello()  { return g_sent_hello; }
+    string inbox()     { return g_inbox; }
+    void set_sock(int id)    { g_sock = id; }
+    void set_connected(bool v)   { g_connected = v; }
+    void set_sent_hello(bool v)  { g_sent_hello = v; }
+    void append_inbox(string sv) { g_inbox += sv; }
+    void clear_inbox()           { g_inbox = ""; }
+}
+
+net_init();
+set_sock(net_tcp_connect("127.0.0.1", 9000));
+
+lp (win_is_open()) {
+    time_frame_begin();
+    time_tick();
+
+    // Wait for handshake to complete
+    chk (sock() gte 0 and not connected()) {
+        chk (net_tcp_connected(sock())) {
+            set_connected(true);
+        }
+    }
+
+    // Send hello once connected
+    chk (connected() and not sent_hello()) {
+        net_send(sock(), "HELLO
+");
+        set_sent_hello(true);
+    }
+
+    // Poll for incoming data every frame
+    chk (connected()) {
+        s chunk = net_recv(sock(), 1024);
+        chk (len(chunk) gt 0) {
+            append_inbox(chunk);
+        }
+        chk (not net_recv_ok()) {
+            // Peer disconnected
+            net_close(sock());
+            set_sock(-1);
+            set_connected(false);
+        }
+    }
+
+    draw_clear(COL_BLACK);
+    draw_text(10, 10, inbox(), 1, COL_WHITE);
+    win_present();
+    time_frame_end();
+}</code></pre>
+      </div>
+
+      <div class="section">
+        <a class="section-anchor" id="net-tcp-server"></a>
+        <h2>TCP — Server</h2>
+        <p>Binds a listening socket on a port and accepts incoming connections one at a time.
+        Each accepted connection gets its own socket ID. All operations are non-blocking —
+        <code>net_tcp_accept</code> returns −1 immediately if no client is waiting.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>net_init()</code></td><td><code>v</code></td><td>Initialise the subsystem.</td></tr>
+            <tr><td><code>net_tcp_listen(port)</code></td><td><code>i</code></td><td>Bind and listen on port. Returns server socket ID, or −1.</td></tr>
+            <tr><td><code>net_tcp_accept(server_id)</code></td><td><code>i</code></td><td>Accept one pending connection. Returns new client socket ID, or −1 if none waiting.</td></tr>
+            <tr><td><code>net_send(id, data)</code></td><td><code>i</code></td><td>Send a string to a client.</td></tr>
+            <tr><td><code>net_recv(id, max_bytes)</code></td><td><code>s</code></td><td>Read data from a client (non-blocking).</td></tr>
+            <tr><td><code>net_recv_ok()</code></td><td><code>b</code></td><td>False if the last recv hit a hard error.</td></tr>
+            <tr><td><code>net_peer_ip(id)</code></td><td><code>s</code></td><td>Connected client's IP address.</td></tr>
+            <tr><td><code>net_close(id)</code></td><td><code>v</code></td><td>Close a client or server socket.</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>// Echo server: accepts one client and reflects everything it sends back.
+
+raw {
+    static int g_server = -1;
+    static int g_client = -1;
+
+    int server() { return g_server; }
+    int client() { return g_client; }
+    void set_server(int id) { g_server = id; }
+    void set_client(int id) { g_client = id; }
+}
+
+net_init();
+set_server(net_tcp_listen(9000));
+chk (server() lt 0) { out "ERROR: could not bind port 9000"; }
+el                  { out "Listening on port 9000..."; }
+
+lp (win_is_open()) {
+    time_frame_begin();
+    time_tick();
+
+    // Try to accept a new client if we don't have one
+    chk (server() gte 0 and client() lt 0) {
+        i new_client = net_tcp_accept(server());
+        chk (new_client gte 0) {
+            set_client(new_client);
+            out "Client connected:", net_peer_ip(new_client);
+        }
+    }
+
+    // Service the connected client
+    chk (client() gte 0) {
+        s data = net_recv(client(), 4096);
+        chk (len(data) gt 0) {
+            net_send(client(), data);   // echo back
+        }
+        chk (not net_recv_ok()) {
+            out "Client disconnected";
+            net_close(client());
+            set_client(-1);
+        }
+    }
+
+    draw_clear(color_rgb(6, 8, 14));
+    s status = "Waiting for client...";
+    chk (client() gte 0) { status = "Client: " + net_peer_ip(client()); }
+    draw_text(10, 10, status, 1, COL_LTGRAY);
+    win_present();
+    time_frame_end();
+}</code></pre>
+      </div>
+
+      <div class="section">
+        <a class="section-anchor" id="net-udp"></a>
+        <h2>UDP</h2>
+        <p>Connectionless datagrams. Open one socket, then send to and receive from any address.
+        Bind to a local port to receive; pass 0 to let the OS assign an ephemeral port.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>net_udp_open(local_port)</code></td><td><code>i</code></td><td>Open a UDP socket bound to local_port (0 = any). Returns socket ID or −1.</td></tr>
+            <tr><td><code>net_udp_send(id, host, port, data)</code></td><td><code>i</code></td><td>Send a datagram to host:port. Returns bytes sent or −1.</td></tr>
+            <tr><td><code>net_udp_recv(id, max_bytes)</code></td><td><code>s</code></td><td>Receive one datagram. Returns <code>""</code> if none waiting.</td></tr>
+            <tr><td><code>net_close(id)</code></td><td><code>v</code></td><td>Close the socket.</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>// Broadcast player position over UDP every frame.
+
+raw {
+    static int g_udp = -1;
+    int udp() { return g_udp; }
+    void set_udp(int id) { g_udp = id; }
+}
+
+net_init();
+set_udp(net_udp_open(0));   // bind to any local port
+
+lp (win_is_open()) {
+    time_frame_begin();
+    time_tick();
+    f dt = time_delta();
+
+    // Send position packet
+    chk (udp() gte 0) {
+        s packet = fmt(cast(i) player_x) + "," + fmt(cast(i) player_y);
+        net_udp_send(udp(), "127.0.0.1", 9001, packet);
+    }
+
+    // Receive incoming packets from other players
+    chk (udp() gte 0) {
+        lp (true) {
+            s pkt = net_udp_recv(udp(), 256);
+            chk (len(pkt) eq 0) { brk; }
+            // parse and apply peer position update
+            handle_peer_packet(pkt);
+        }
+    }
+
+    draw_clear(COL_BLACK);
+    win_present();
+    time_frame_end();
+}
+
+net_close(udp());</code></pre>
+        <div class="callout info">
+          <div class="callout-title">UDP has no connection or ordering guarantees</div>
+          <p>Datagrams can arrive out of order, be duplicated, or be silently dropped.
+          Include a sequence number in your packet format and discard stale updates.
+          For position sync, the most recent packet is usually sufficient — just ignore
+          any packet whose sequence number is older than the last applied one.</p>
+        </div>
+      </div>
+
+      <div class="section">
+        <a class="section-anchor" id="net-http"></a>
+        <h2>HTTP GET</h2>
+        <p>A synchronous HTTP/1.0 GET that returns the response body as a string.
+        Headers are stripped automatically. Intended for fetching small resources
+        at startup — scores, config, level data — not for in-loop polling.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>net_http_get(host, port, path)</code></td><td><code>s</code></td><td>Blocking HTTP GET. Returns response body, or <code>""</code> on any error.</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>// Fetch a plain-text high score list from a local server at startup.
+
+net_init();
+s body = net_http_get("localhost", 8080, "/scores.txt");
+
+chk (len(body) gt 0) {
+    s[] lines;
+    // Split on newlines manually
+    s cur = "";
+    flp (i k = 0; k lt len(body); k++) {
+        i ch = ord(substr(body, k, 1));
+        chk (ch eq 10) {   // newline
+            chk (len(cur) gt 0) { arr_push(lines, cur); cur = ""; }
+        } el {
+            cur += chr(ch);
+        }
+    }
+    chk (len(cur) gt 0) { arr_push(lines, cur); }
+
+    out "Loaded", arr_size(lines), "score entries";
+    flp (i k = 0; k lt arr_size(lines); k++) {
+        out lines[k];
+    }
+} el {
+    out "Could not reach score server, using local defaults.";
+}</code></pre>
+        <div class="callout warn">
+          <div class="callout-title">HTTP only — no HTTPS</div>
+          <p><code>net_http_get</code> uses a plain TCP connection with no TLS. It works
+          against local servers, LAN services, and any HTTP endpoint. For HTTPS, use a
+          <code>raw{}</code> block to call libcurl or openssl directly and add
+          <code>// @eris_link curl</code> to pull in the linker flag.</p>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+<script>
+const links = document.querySelectorAll('.sidebar-links a');
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      const id = e.target.id;
+      links.forEach(l => { l.classList.toggle('active', l.getAttribute('href') === '#' + id); });
+    }
+  });
+}, { rootMargin: '-20% 0px -70% 0px' });
+document.querySelectorAll('.section-anchor').forEach(a => observer.observe(a));
+</script>
+</body>
+</html>

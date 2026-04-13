@@ -1,0 +1,1868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Eris — Advanced Guide</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .adv-hero {
+    padding: 52px 0 44px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 52px;
+  }
+  .adv-hero-tag {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--purple); margin-bottom: 18px;
+  }
+  .adv-hero-tag::before {
+    content: ''; display: inline-block; width: 7px; height: 7px;
+    background: var(--purple); border-radius: 50%; box-shadow: 0 0 10px var(--purple);
+  }
+
+  .insight {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--purple);
+    border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+    padding: 18px 22px;
+    margin: 20px 0;
+    font-size: 14px;
+    color: var(--text-muted);
+    line-height: 1.75;
+  }
+  .insight strong { color: var(--text); font-weight: 600; }
+  .insight p:last-child { margin-bottom: 0; }
+
+  .insight.blue   { border-left-color: var(--accent); }
+  .insight.teal   { border-left-color: var(--teal); }
+  .insight.yellow { border-left-color: var(--yellow); }
+  .insight.red    { border-left-color: var(--red); }
+  .insight.green  { border-left-color: var(--green); }
+
+  .compare-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 16px 0 22px;
+  }
+  .compare-block {
+    background: var(--bg-code); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
+  }
+  .compare-header {
+    padding: 6px 14px; font-family: var(--font-mono); font-size: 10px;
+    font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+  }
+  .compare-header.do   { background: rgba(86,211,100,0.1);  color: var(--green); }
+  .compare-header.dont { background: rgba(244,112,103,0.1); color: var(--red); }
+  .compare-block pre { margin: 0; border: none; border-radius: 0; box-shadow: none; background: transparent; }
+
+  .section-intro {
+    font-size: 15px; color: var(--text-muted); line-height: 1.8;
+    max-width: 700px; margin-bottom: 28px; padding-bottom: 22px;
+    border-bottom: 1px dashed var(--border-light);
+  }
+
+  .walkthrough-step {
+    display: flex; gap: 20px; margin-bottom: 36px; align-items: flex-start;
+  }
+  .ws-num {
+    flex-shrink: 0; width: 34px; height: 34px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--purple), var(--accent));
+    color: #fff; font-family: var(--font-main); font-weight: 800; font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 2px 10px rgba(167,139,250,0.3); margin-top: 2px;
+  }
+  .ws-body h4 { margin-top: 0; }
+  .ws-body p:last-child { margin-bottom: 0; }
+
+  @media (max-width: 740px) {
+    .compare-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <div class="topnav-inner">
+    <a href="index.html" class="nav-logo">
+      <div class="nav-logo-mark">E</div>
+      <span class="nav-logo-text">Eris</span>
+    </a>
+    <ul class="nav-links">
+      <li><a href="index.html">Getting Started</a></li>
+      <li><a href="language.html">Language</a></li>
+      <li><a href="stdlib.html">Standard Library</a></li>
+      <li><a href="gamelib.html">Game Library</a></li>
+      <li><a href="ersl.html">Eris Libraries</a></li>
+      <li><a href="advanced.html" class="active">Advanced</a></li>
+      <li><a href="examples.html">Examples</a></li>
+    </ul>
+    <span class="nav-version">v1.0</span>
+  </div>
+</nav>
+
+<div class="layout">
+
+  <aside class="sidebar">
+    <div class="sidebar-group">
+      <div class="sidebar-label">C++ Integration</div>
+      <ul class="sidebar-links">
+        <li><a href="#cpp-memory">Manual Memory Management</a></li>
+        <li><a href="#cpp-callbacks">Function Pointers &amp; Callbacks</a></li>
+        <li><a href="#cpp-stl">STL Containers in raw{}</a></li>
+        <li><a href="#cpp-debug">Debugging Emitted C++</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-label">Game Architecture</div>
+      <ul class="sidebar-links">
+        <li><a href="#arch-state">Layered State Machines</a></li>
+        <li><a href="#arch-ecs">Data-Oriented Entity Pools</a></li>
+        <li><a href="#arch-scene">Scene Loading &amp; Transitions</a></li>
+        <li><a href="#arch-save">Robust Save Systems</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-label">Rendering</div>
+      <ul class="sidebar-links">
+        <li><a href="#render-pixelart">Pixel Art Techniques</a></li>
+        <li><a href="#render-layers">Layered Rendering</a></li>
+        <li><a href="#render-offscreen">Offscreen Buffers</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-label">Procedural Generation</div>
+      <ul class="sidebar-links">
+        <li><a href="#proc-seeded">Seeded &amp; Reproducible Worlds</a></li>
+        <li><a href="#proc-autotile">Autotiling</a></li>
+        <li><a href="#proc-rooms">Room Population</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-label">Library Development</div>
+      <ul class="sidebar-links">
+        <li><a href="#ersl-walkthrough">.ersl Walkthrough</a></li>
+        <li><a href="#ersl-versioning">Versioning &amp; Compatibility</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-label">Platform</div>
+      <ul class="sidebar-links">
+        <li><a href="#platform-crosscompile">Cross-Compilation</a></li>
+        <li><a href="#platform-guards">Platform Guards</a></li>
+        <li><a href="#perf-profiling">Profiling</a></li>
+      </ul>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="content">
+
+      <div class="adv-hero">
+        <div class="adv-hero-tag">Advanced Guide</div>
+        <h1>Advanced Eris</h1>
+        <p style="font-size:15px;color:var(--text-muted);max-width:640px;line-height:1.8;margin-top:14px;">
+          This page is for programmers who are already comfortable writing games in Eris and
+          want to go further. The focus is on techniques that require understanding how Eris
+          generates C++, non-obvious patterns for large projects, and the parts of the language
+          that are not covered adequately by the reference pages.
+        </p>
+      </div>
+
+      <div class="section">
+        <a class="section-anchor" id="cpp-memory"></a>
+        <h2>Manual Memory Management</h2>
+        <p class="section-intro">
+          Eris dynamic arrays (<code>std::vector</code>) allocate on the heap. For hot paths
+          that run every frame, you often want deterministic memory with zero allocation.
+          There are two approaches: reserve upfront, or move to fixed C arrays entirely.
+        </p>
+
+        <p>
+          <code>arr_reserve</code> tells the underlying vector to pre-allocate capacity.
+          Combined with a cap on <code>arr_size</code>, this gives you a vector that
+          never reallocates during gameplay:
+        </p>
+
+        <pre data-lang="eris"><code>// Declare a dynamic array of Bullet structs
+Bullet[] bullets;
+// Pre-allocate capacity so no heap allocation happens during gameplay
+arr_reserve(bullets, 512);
+
+// Guard against overflow before pushing
+fn v spawn_bullet(f x, f y, f vx, f vy) {
+    chk (arr_size(bullets) gte 512) { ret; }
+    Bullet bv;
+    bv.xv = x; bv.yv = y; bv.vx = vx; bv.vy = vy;
+    arr_push(bullets, bv);
+// Push is now a no-alloc operation
+}</code></pre>
+
+        <p>
+          For tighter control, use a raw C array in a <code>raw{}</code> block.
+          The swap-remove idiom keeps the active range packed without any shifting:
+        </p>
+
+        <pre data-lang="eris"><code>// Fixed-size bullet pool in C++ static storage
+raw {
+// Each bullet: position, velocity, and remaining lifetime in seconds
+    struct Bullet { float x, y, vx, vy; float life; };
+// The pool and active count live in static storage
+    static Bullet g_pool[512];
+    static int    g_count = 0;
+
+// Spawn: append to the end of the active range
+    void bullet_spawn(float x, float y, float vx, float vy) {
+        if (g_count >= 512) return;
+        g_pool[g_count++] = {x, y, vx, vy, 2.0f};
+    }
+
+// Kill: swap-remove keeps the array packed with no shifting
+    void bullet_kill(int k) {
+        g_pool[k] = g_pool[--g_count];
+    }
+
+// Accessor helpers so Eris code can read the pool
+    int    bullet_count()    { return g_count; }
+    Bullet& bullet_at(int k) { return g_pool[k]; }
+}
+// Iterate all active bullets; cnt re-checks the same index after a kill
+
+fn v update_bullets(f dt) {
+    i k = 0;
+    lp (k lt bullet_count()) {
+        bullet_at(k).x    += bullet_at(k).vx * dt;
+        bullet_at(k).y    += bullet_at(k).vy * dt;
+        bullet_at(k).life -= dt;
+        chk (bullet_at(k).life lte 0.0) {
+// After kill, do NOT increment k - the swapped element needs checking
+            bullet_kill(k);
+            cnt;
+        }
+        k++;
+    }
+}</code></pre>
+
+        <div class="insight">
+          <strong>Why cnt and not k++?</strong> After <code>bullet_kill(k)</code>, the element
+          that was at the last position is now at position <code>k</code>. If you increment
+          <code>k</code>, you skip it entirely. Using <code>cnt</code> keeps <code>k</code>
+          at the same value and the loop checks it next iteration.
+        </div>
+
+        <p>
+          If you need to store pointers or references to pooled entities (e.g. a projectile
+          that tracks its owner), be aware that swap-remove invalidates any pointer into the
+          array. Use integer indices and a generation counter instead:
+        </p>
+
+        <pre data-lang="eris"><code>// Generation counter prevents dangling index references after swap-remove
+raw {
+// Each slot carries a generation number that increments on every kill
+    struct EntityHandle { int32_t index; int32_t gen; };
+    static int32_t g_gen[512] = {};
+
+// Wrap an index in a handle at the moment it is handed out
+    EntityHandle handle(int k) {
+        return {k, g_gen[k]};
+    }
+
+// A handle is valid only if the generation still matches
+    bool valid(EntityHandle h) {
+        return h.index >= 0
+            && h.index < g_count
+            && g_gen[h.index] == h.gen;
+    }
+
+// Bump generation so all existing handles to this slot become invalid
+    void kill_at(int k) {
+        g_gen[k]++;
+        g_pool[k] = g_pool[--g_count];
+        g_gen[k]  = g_gen[g_count];
+    }
+}</code></pre>
+      </div>
+
+      <div class="section">
+        <a class="section-anchor" id="cpp-callbacks"></a>
+        <h2>Function Pointers &amp; Callbacks</h2>
+        <p class="section-intro">
+          Eris has no first-class function values, but C++ function pointers defined in
+          <code>raw{}</code> work perfectly. They are the right tool when you need a table
+          of behaviours — AI states, ability effects, weapon types — that are selected at
+          runtime.
+        </p>
+
+        <p>
+          The typical use case is a behaviour table: an array of function pointers indexed
+          by an ID. Each entry handles update logic for one enemy type, weapon, or ability.
+          Instead of a long <code>match</code> block that grows every time you add a new type,
+          you dispatch through the table in one line.
+        </p>
+
+        <pre data-lang="eris"><code>// All enemy data in a flat C++ struct
+raw {
+    struct EnemyState {
+        float x, y, vx, vy;
+        int32_t hp;
+        int32_t kind;
+        float   timer;
+    };
+
+// Fixed-size pool and active count
+    static EnemyState g_enemies[128];
+    static int        g_n = 0;
+
+// Function pointer type: each AI variant matches this signature
+    typedef void (*EnemyUpdateFn)(EnemyState&, float dt);
+
+// Grunt: moves in a straight line with mild friction
+    void ai_grunt(EnemyState& e, float dt) {
+        e.x += e.vx * dt;
+        e.y += e.vy * dt;
+        e.vx *= 0.98f;
+    }
+
+// Shooter: fires a bullet on a timer
+    void ai_shooter(EnemyState& e, float dt) {
+        e.timer -= dt;
+        if (e.timer <= 0.0f) {
+            e.timer = 1.5f;
+            bullet_spawn(e.x, e.y, 0.0f, 80.0f);
+        }
+    }
+
+// Charger: steers directly toward the player each frame
+    void ai_charger(EnemyState& e, float dt) {
+        float dx = player_x() - e.x;
+        float dy = player_y() - e.y;
+        float len = sqrtf(dx*dx + dy*dy);
+        if (len > 0.01f) { e.vx = dx/len * 160.0f; e.vy = dy/len * 160.0f; }
+        e.x += e.vx * dt;
+        e.y += e.vy * dt;
+    }
+// Dispatch table: index by kind to get the right AI function
+
+    static EnemyUpdateFn g_ai_table[] = {
+        ai_grunt,
+        ai_shooter,
+        ai_charger
+// One loop dispatches all enemy AI with no branching on type
+    };
+    static const int AI_TABLE_SIZE = 3;
+
+    void enemy_update_all(float dt) {
+        for (int k = 0; k < g_n; k++) {
+            int kind = g_enemies[k].kind;
+            if (kind >= 0 && kind < AI_TABLE_SIZE) {
+                g_ai_table[kind](g_enemies[k], dt);
+            }
+        }
+    }
+}</code></pre>
+
+        <p>
+          Adding a new enemy type now means writing one function and appending it to
+          <code>g_ai_table</code>. The dispatch loop never changes.
+        </p>
+
+        <p>
+          The same pattern works for weapon fire modes, power-up effects, tile interaction
+          callbacks, or any system where a fixed set of behaviours is selected by an integer ID.
+        </p>
+      </div>
+
+      <div class="section">
+        <a class="section-anchor" id="cpp-stl"></a>
+        <h2>STL Containers in raw{}</h2>
+        <p class="section-intro">
+          The full C++ standard library is available inside <code>raw{}</code>. The cases
+          where it is genuinely worth reaching for an STL container — rather than a
+          hand-rolled pool — are when the data is sparse, lookup-heavy, or the structure
+          changes infrequently.
+        </p>
+
+        <h3>Unordered map for string-keyed data</h3>
+        <p>
+          Config tables, item definitions, dialogue lookups — anything where you fetch by
+          name rather than index. Populate it once at startup, read during play:
+        </p>
+
+        <pre data-lang="eris"><code>raw {
+    #include &lt;unordered_map&gt;
+    #include &lt;string&gt;
+// Item definition: all static data for one item type
+
+    struct ItemDef {
+        std::string name;
+        int32_t     value;
+        int32_t     weight;
+        bool        stackable;
+    };
+// Global item registry, populated once at startup
+
+    static std::unordered_map&lt;std::string, ItemDef&gt; g_items;
+// Register a new item type by string ID
+
+    void item_register(const char* id, const char* name,
+                       int32_t val, int32_t wt, bool stack) {
+        g_items[id] = {name, val, wt, stack};
+    }
+
+    bool item_exists(const std::string& id) {
+// Safe lookup: returns null if the ID does not exist
+        return g_items.count(id) > 0;
+    }
+
+    const ItemDef* item_get(const std::string& id) {
+        auto it = g_items.find(id);
+        return it != g_items.end() ? &it->second : nullptr;
+// Register all game items at startup before any gameplay code runs
+    }
+}
+
+fn v register_all_items() {
+    item_register("sword_iron",  "Iron Sword",    80, 5, false);
+    item_register("potion_hp",   "Health Potion", 30, 1, true);
+    item_register("key_dungeon", "Dungeon Key",    0, 0, false);
+}</code></pre>
+
+        <h3>Priority queue for AI pathfinding</h3>
+        <p>
+          A* needs a min-heap ordered by f-score. C++'s <code>std::priority_queue</code>
+          with a custom comparator covers this without writing a heap implementation:
+        </p>
+
+        <pre data-lang="eris"><code>raw {
+    #include &lt;queue&gt;
+    #include &lt;vector&gt;
+// A* open-set node: tile coordinates and combined f-score
+
+// Min-heap ordering: lower f-score floats to the top
+    struct PathNode {
+        int16_t col, row;
+        float   f;
+        bool operator>(const PathNode& o) const { return f > o.f; }
+// MinHeap type alias: priority_queue ordered by greater-than (min at top)
+    };
+
+    using MinHeap = std::priority_queue&lt;PathNode,
+                                        std::vector&lt;PathNode&gt;,
+// Static open set for the current A* search
+                                        std::greater&lt;PathNode&gt;&gt;;
+
+// Push a node onto the open set
+    static MinHeap g_open;
+
+    void path_push(int col, int row, float f) {
+        g_open.push({(int16_t)col, (int16_t)row, f});
+    }
+// Pop the node with the lowest f-score
+
+    PathNode path_pop() {
+        PathNode n = g_open.top();
+        g_open.pop();
+        return n;
+// Clear between searches by assigning a fresh empty heap
+    }
+
+    bool path_empty() { return g_open.empty(); }
+    void path_clear() { g_open = MinHeap{}; }
+}</code></pre>
+
+        <div class="insight yellow">
+          <strong>When not to use STL containers in a hot path:</strong> <code>std::unordered_map</code>
+          does heap allocation per-insert and has high constant overhead per lookup. Never query
+          it inside a per-entity update loop. Populate at load time, cache the result in a
+          plain array or struct, and read from that cache during play.
+        </div>
+      </div>
+
+      <div class="section">
+        <a class="section-anchor" id="cpp-debug"></a>
+        <h2>Debugging Emitted C++</h2>
+        <p class="section-intro">
+          When the C++ compiler reports an error on a generated file, the line numbers refer
+          to the emitted <code>.cpp</code>, not your <code>.ers</code> source. Knowing how
+          to navigate this gap is essential for diagnosing hard-to-read errors.
+        </p>
+
+        <p>
+          The <code>--emit</code> flag prints the generated C++ to stdout without compiling.
+          Combine it with common Unix tools for fast inspection:
+        </p>
+
+        <pre data-lang="bash"><code># Page through the full generated C++ output
+./eris game.ers --emit | less
+
+# Locate a specific symbol and its line number
+./eris game.ers --emit | grep -n "my_function"
+
+# Open in VS Code for full syntax highlighting and search
+./eris game.ers --emit > /tmp/game.cpp && code /tmp/game.cpp</code></pre>
+
+        <p>
+          The output is structured predictably. If you know what section a symbol should
+          appear in, you can jump straight to it. The output order is always:
+          stdlib preamble, game library, your <code>raw{}</code> blocks, enums, consts,
+          structs, function prototypes, function definitions, then <code>int main()</code>.
+        </p>
+
+        <h3>Common error patterns</h3>
+
+        <div class="table-wrap"><table>
+          <thead><tr><th>Error in emitted C++</th><th>Likely cause in .ers source</th></tr></thead>
+          <tbody>
+            <tr><td><code>use of undeclared identifier 'g_foo'</code></td><td>A <code>fn</code> references a variable that was declared at the top level (inside <code>main</code>) rather than in <code>raw{}</code></td></tr>
+            <tr><td><code>redefinition of 'foo'</code></td><td>The same <code>.ers</code> or <code>.ersl</code> file was added twice, or a <code>const</code> name clashes with something in a <code>raw{}</code> block</td></tr>
+            <tr><td><code>no matching function for call to 'my_fn'</code></td><td>A type mismatch in call arguments — remember that <code>fn</code> parameters are exact C++ types, so passing <code>ld</code> where <code>f</code> is expected requires <code>cast(f)</code></td></tr>
+            <tr><td><code>error: expected ';'</code> in <code>main</code></td><td>Usually a bare expression or malformed compound assignment at the top level — look at the source line just above the error in the emitted file</td></tr>
+            <tr><td><code>namespace 'MyLib' has no member 'fn_name'</code></td><td>The <code>.ersl</code> file has no <code>ns</code> block and was silently skipped — check that the namespace wrapper is present</td></tr>
+          </tbody>
+        </table></div>
+
+        <h3>Annotating generated output</h3>
+        <p>
+          When tracking a subtle bug, emit to a file and add a <code>// SOURCE:</code> marker
+          in your <code>raw{}</code> blocks so you can grep for them in the output:
+        </p>
+
+        <pre data-lang="eris"><code>raw {
+// Integrate velocity into position each frame
+    void player_update(float dt) {
+        g_px += g_vx * dt;
+        g_py += g_vy * dt;
+    }
+}</code></pre>
+
+        <p>
+          Function names from <code>raw{}</code> and <code>fn</code> are emitted verbatim.
+          If a function is named <code>player_update</code> in Eris, it is
+          <code>player_update</code> in the C++. This means standard debuggers and profilers
+          work without any symbol translation.
+        </p>
+      </div>
+
+      <div class="section">
+        <a class="section-anchor" id="arch-state"></a>
+        <h2>Layered State Machines</h2>
+        <p class="section-intro">
+          A flat single-variable state machine breaks down quickly when game modes need
+          sub-states — a pause menu that can be opened from either gameplay or the inventory,
+          a cutscene system that suspends whatever was running underneath it. Layered state
+          machines handle this cleanly.
+        </p>
+
+        <p>
+          The key insight is that some states <em>replace</em> what is running (menu replaces
+          gameplay) while others <em>overlay</em> it (pause suspends gameplay but resumes it
+          on exit). A small stack captures this distinction naturally.
+        </p>
+
+        <pre data-lang="eris"><code>// All possible game states as a typed enum
+en State {
+    ST_NONE     = 0,
+    ST_TITLE    = 1,
+    ST_GAMEPLAY = 2,
+    ST_PAUSE    = 3,
+    ST_DIALOGUE = 4,
+    ST_GAMEOVER = 5
+};
+
+// The state stack: up to 8 simultaneously active states
+raw {
+    static int32_t g_stack[8];
+    static int     g_depth = 0;
+
+// Read the topmost active state
+    int32_t state_top() {
+        return g_depth > 0 ? g_stack[g_depth - 1] : 0;
+    }
+
+    void state_push(int32_t s) {
+// Push a new state on top (use for overlays like pause or dialogue)
+        if (g_depth < 8) g_stack[g_depth++] = s;
+    }
+
+    void state_pop() {
+// Pop the topmost state (return to whatever was underneath)
+        if (g_depth > 0) g_depth--;
+    }
+
+    void state_replace(int32_t s) {
+// Replace the top state (use for non-returning transitions)
+        if (g_depth > 0) g_stack[g_depth - 1] = s;
+        else g_stack[g_depth++] = s;
+    }
+
+    bool state_contains(int32_t s) {
+// Check if a state is anywhere in the stack (for draw layering)
+        for (int k = 0; k < g_depth; k++)
+            if (g_stack[k] == s) return true;
+        return false;
+    }
+}
+// Dispatch update logic by the current top state
+
+fn v update_all(f dt) {
+    i top = state_top();
+// Push pause on top of gameplay; gameplay resumes when popped
+
+    match (top) {
+        case State.ST_GAMEPLAY {
+            player_update(dt);
+// Push dialogue; gameplay continues to draw underneath
+            enemies_update(dt);
+            chk (input_pressed(Key.KEY_ESC)) {
+                state_push(State.ST_PAUSE);
+            }
+            chk (dialogue_triggered()) {
+                state_push(State.ST_DIALOGUE);
+            }
+        }
+        case State.ST_PAUSE {
+// Replace: no return to title after death
+            chk (input_pressed(Key.KEY_ESC)) { state_pop(); }
+            chk (ui_button(300, 260, 200, 40, "QUIT", 2, COL_DKGRAY, COL_GRAY, COL_WHITE)) {
+                state_replace(State.ST_TITLE);
+            }
+        }
+        case State.ST_DIALOGUE {
+            dialogue_update(dt);
+// Draw the world only when gameplay is in the stack
+            chk (dialogue_done()) { state_pop(); }
+        }
+        case State.ST_TITLE {
+            chk (input_pressed(Key.KEY_ENTER)) {
+// Draw overlays only when they are the current top
+                state_replace(State.ST_GAMEPLAY);
+                world_init();
+            }
+        }
+        case State.ST_GAMEOVER {
+            chk (input_pressed(Key.KEY_ENTER)) { state_replace(State.ST_TITLE); }
+        }
+    }
+}
+
+fn v draw_all() {
+    chk (state_contains(State.ST_GAMEPLAY)) {
+        world_draw();
+        player_draw();
+        enemies_draw();
+        hud_draw();
+    }
+    chk (state_top() eq State.ST_PAUSE)    { pause_draw(); }
+    chk (state_top() eq State.ST_DIALOGUE) { dialogue_draw(); }
+    chk (state_top() eq State.ST_TITLE)    { title_draw(); }
+    chk (state_top() eq State.ST_GAMEOVER) { gameover_draw(); }
+}</code></pre>
+
+        <div class="insight teal">
+          <strong>Push vs replace:</strong> use <code>state_push</code> when the current state
+          should resume when you leave (pause menu, dialogue box, inventory). Use
+          <code>state_replace</code> when you are transitioning to a completely different mode
+          and there is nothing to return to (dying, completing a level, going to the title screen).
+        </div>
+      </div>
+
+      <div class="section">
+        <a class="section-anchor" id="arch-ecs"></a>
+        <h2>Data-Oriented Entity Pools</h2>
+        <p class="section-intro">
+          The component pattern described in the getting-started docs uses structs with embedded
+          components. As entity counts grow, a structure-of-arrays layout gives better cache
+          performance for update passes that only touch one or two fields per entity.
+        </p>
+
+        <p>
+          Instead of an array of <code>Enemy</code> structs (array-of-structs, AoS), store
+          each field in its own array (structure-of-arrays, SoA). An update pass that only
+          touches position and velocity reads a contiguous block of floats rather than
+          striding over full structs:
+        </p>
+
+        <pre data-lang="eris"><code>// Structure-of-arrays layout: each field in its own contiguous array
+raw {
+    static const int MAX_E = 256;
+// Position and velocity arrays read together in the move pass
+
+    static float    g_ex[256],  g_ey[256];
+// Health, type, timer, and alive flag in separate arrays
+    static float    g_evx[256], g_evy[256];
+    static int32_t  g_ehp[256];
+    static int32_t  g_ekind[256];
+// Spawn: fill all arrays at the same index, bump count
+    static float    g_etimer[256];
+    static bool     g_ealive[256];
+    static int      g_en = 0;
+
+    int enemy_spawn(float x, float y, int kind, int hp) {
+        if (g_en >= MAX_E) return -1;
+        int k = g_en++;
+// Swap-remove: copy the last element into the killed slot
+        g_ex[k]=x; g_ey[k]=y; g_evx[k]=0; g_evy[k]=0;
+        g_ehp[k]=hp; g_ekind[k]=kind; g_etimer[k]=0; g_ealive[k]=true;
+        return k;
+    }
+
+    void enemy_kill(int k) {
+        int last = --g_en;
+// Move pass: reads only ex/ey/evx/evy - 4 contiguous float arrays
+        g_ex[k]=g_ex[last]; g_ey[k]=g_ey[last];
+        g_evx[k]=g_evx[last]; g_evy[k]=g_evy[last];
+        g_ehp[k]=g_ehp[last]; g_ekind[k]=g_ekind[last];
+        g_etimer[k]=g_etimer[last]; g_ealive[k]=g_ealive[last];
+    }
+
+// Damage pass: iterates backwards so swap-remove is safe mid-loop
+    int enemy_count() { return g_en; }
+}
+
+fn v enemies_move(f dt) {
+    flp (i k = 0; k lt enemy_count(); k++) {
+// Quick radial distance check without sqrt
+        g_ex[k] += g_evx[k] * dt;
+        g_ey[k] += g_evy[k] * dt;
+// Spawn particles and play audio before removing the enemy
+    }
+}
+
+fn v enemies_damage_check(f bullet_x, f bullet_y, i dmg) {
+    flp (i k = enemy_count() - 1; k gte 0; k--) {
+        f dx = g_ex[k] - bullet_x;
+        f dy = g_ey[k] - bullet_y;
+        chk (dx*dx + dy*dy lt 400.0) {
+            g_ehp[k] -= dmg;
+            chk (g_ehp[k] lte 0) {
+                sfx_explode();
+                particles_burst(cast(i)g_ex[k], cast(i)g_ey[k],
+                                16, 120.0, 0.5, 3, COL_ORANGE);
+                enemy_kill(k);
+            }
+        }
+    }
+}</code></pre>
+
+        <p>
+          The move pass (<code>enemies_move</code>) now reads and writes eight contiguous
+          floats per entity — just the <code>ex</code>, <code>ey</code>, <code>evx</code>,
+          <code>evy</code> arrays — rather than striding through a full struct. For 256
+          enemies this fits comfortably in L1 cache.
+        </p>
+
+        <div class="insight">
+          <strong>When to use SoA vs AoS:</strong> SoA is worth the boilerplate when you
+          have tight update loops over hundreds of entities and profiling shows the loop is
+          cache-bound. For most games under 128 entities per type, AoS is simpler and
+          fast enough. Measure before refactoring.
+        </div>
+      </div>
+
+      <div class="section">
+        <a class="section-anchor" id="arch-scene"></a>
+        <h2>Scene Loading &amp; Transitions</h2>
+        <p class="section-intro">
+          A scene system needs to do three things cleanly: load the next scene's data,
+          unload the current scene's data, and transition visually without tearing or
+          showing half-loaded state. The fade-midpoint pattern achieves all three.
+        </p>
+
+        <p>
+          The idea: fade to black, swap scenes at the exact frame the screen is fully black,
+          then fade back in. The player never sees the scene before it is ready.
+        </p>
+
+        <pre data-lang="eris"><code>// Current scene, pending destination, fade amount, direction flags
+raw {
+    static int32_t g_scene      = 0;
+    static int32_t g_pending    = -1;
+    static float   g_fade       = 0.0f;
+    static bool    g_fading_out = false;
+// Request a scene change; ignored if a transition is already running
+    static bool    g_swapped    = false;
+
+    void scene_goto(int32_t next) {
+        if (g_pending >= 0) return;
+        g_pending    = next;
+        g_fading_out = true;
+        g_swapped    = false;
+        g_fade       = 0.0f;
+// Tick the fade each frame; returns true at the exact moment of swap
+    }
+
+// Fade out: advance toward fully black
+    bool scene_tick(float dt) {
+        if (!g_fading_out && g_fade <= 0.0f) return false;
+        float spd = 3.0f;
+// Screen is fully black: swap scene and start fading back in
+        if (g_fading_out) {
+            g_fade += dt * spd;
+            if (g_fade >= 1.0f) {
+                g_fade       = 1.0f;
+                g_fading_out = false;
+                g_scene      = g_pending;
+                g_pending    = -1;
+// Fade in: retreat from black back to transparent
+                g_swapped    = true;
+                return true;
+            }
+        } else {
+            g_fade -= dt * spd;
+            if (g_fade < 0.0f) g_fade = 0.0f;
+// Draw a black rect with alpha proportional to the current fade value
+        }
+        return false;
+    }
+
+    int32_t scene_current()  { return g_scene; }
+    float   scene_fade()     { return g_fade; }
+    bool    scene_swapped()  { bool v=g_swapped; g_swapped=false; return v; }
+// scene_swapped() returns true for exactly one frame at the midpoint
+}
+
+// Load the new scene data only on the frame of the swap
+fn v draw_fade_overlay() {
+    chk (scene_fade() gt 0.0) {
+        u alpha = cast(u) (scene_fade() * 255.0);
+        draw_rect_fill(0, 0, win_width(), win_height(),
+                       color_rgb(0, 0, 0) bor (alpha shl 24));
+    }
+}
+// Skip update while fully faded out to avoid a single frame of new scene
+
+lp (win_is_open()) {
+    time_frame_begin(); time_tick();
+    f dt = time_delta();
+
+    b swapped = scene_tick(dt);
+    chk (swapped) {
+        match (scene_current()) {
+            case 1 { world_load("overworld"); }
+            case 2 { world_load("dungeon_01"); }
+        }
+    }
+
+    input_update();
+    lp (win_poll()) { input_on_event(); chk (win_ev_kind() eq EvKind.EV_QUIT){ win_close(); } }
+
+    chk (scene_fade() lt 1.0) {
+        match (scene_current()) {
+            case 0 { title_update(dt); }
+            case 1 { overworld_update(dt); }
+            case 2 { dungeon_update(dt); }
+        }
+    }
+
+    draw_clear(COL_BLACK);
+    match (scene_current()) {
+        case 0 { title_draw(); }
+        case 1 { overworld_draw(); }
+        case 2 { dungeon_draw(); }
+    }
+    draw_fade_overlay();
+    win_present();
+    time_frame_end();
+}</code></pre>
+      </div>
+
+      <div class="section">
+        <a class="section-anchor" id="arch-save"></a>
+        <h2>Robust Save Systems</h2>
+        <p class="section-intro">
+          The built-in <code>save_*</code> functions handle atomic writes and missing-key
+          defaults well. The challenge for larger games is keeping save data consistent when
+          you add, rename, or remove keys across game versions.
+        </p>
+
+        <p>
+          Store a version number as the first key. On load, migrate old data forward through
+          each version change before reading any other key:
+        </p>
+
+        <pre data-lang="eris"><code>// Bump this whenever the save format changes
+const i SAVE_VERSION = 4;
+
+fn v save_migrate() {
+// Read the version that was written
+    i ver = save_get_i("version", 0);
+
+// Migrations run in order: each one applies only once
+    chk (ver lt 2) {
+// v1->v2: renamed "score" to "hi_score"
+        i old_score = save_get_i("score", 0);
+        save_set_i("hi_score", old_score);
+    }
+
+// v2->v3: added music volume with a sensible default
+    chk (ver lt 3) {
+        save_set_f("music_vol", 0.8);
+    }
+// v3->v4: renamed "player" key to "name" and removed the old key
+
+    chk (ver lt 4) {
+        s old_name = save_get_s("player", "Hero");
+        save_set_s("name", old_name);
+        save_remove("player");
+    }
+// Always write the current version after migration
+
+    save_set_i("version", SAVE_VERSION);
+}
+
+// Write version first so migrations can check it
+fn v game_save() {
+    save_set_i("version",   SAVE_VERSION);
+    save_set_i("hi_score",  hi_score());
+    save_set_i("run_count", run_count() + 1);
+    save_set_f("music_vol", volume());
+    save_set_s("name",      player_name());
+    save_write("save.dat");
+// Run migrations before reading any game data
+}
+
+fn v game_load() {
+    chk (not save_read("save.dat")) { ret; }
+    save_migrate();
+    set_hi_score(save_get_i("hi_score",  0));
+    set_volume(save_get_f("music_vol",   0.8));
+    set_player_name(save_get_s("name",   "Hero"));
+}</code></pre>
+
+        <p>
+          For save data that contains arrays — inventory, discovered rooms, unlocked
+          abilities — encode each element as a separate key using a numeric suffix:
+        </p>
+
+        <pre data-lang="eris"><code>fn v save_inventory() {
+// Write the count so the loader knows how many slots to expect
+    save_set_i("inv_count", arr_size(inventory));
+// Each slot gets its own keyed entries: "inv_0", "inv_0_qty", etc.
+    flp (i k = 0; k lt arr_size(inventory); k++) {
+        save_set_s("inv_" + fmt(k), inventory[k].id);
+        save_set_i("inv_" + fmt(k) + "_qty", inventory[k].qty);
+    }
+}
+
+fn v load_inventory() {
+// Read how many slots were saved; default 0 for fresh saves
+    arr_clear(inventory);
+    i count = save_get_i("inv_count", 0);
+// Reconstruct each slot from its keyed values
+    flp (i k = 0; k lt count; k++) {
+        s item_id = save_get_s("inv_" + fmt(k), "");
+        i qty     = save_get_i("inv_" + fmt(k) + "_qty", 1);
+        chk (len(item_id) gt 0) {
+// Skip empty or missing slots gracefully
+            InventorySlot slot;
+            slot.id  = item_id;
+            slot.qty = qty;
+            arr_push(inventory, slot);
+        }
+    }
+}</code></pre>
+
+        <div class="insight blue">
+          <strong>Backup before write:</strong> for games where losing save data is catastrophic,
+          copy the existing file before overwriting. Eris's <code>save_write</code> is atomic
+          (writes to a temp file then renames), but the backup pattern protects against the
+          even rarer case of a corrupt save that loads fine but has bad data.
+        </div>
+      </div>
+
+      <div class="section">
+        <a class="section-anchor" id="render-pixelart"></a>
+        <h2>Pixel Art Techniques</h2>
+        <p class="section-intro">
+          Eris's software renderer operates at native resolution with no scaling or
+          antialiasing. This makes it ideal for pixel art, but several techniques need
+          deliberate implementation.
+        </p>
+
+        <h3>Subpixel movement without subpixel drawing</h3>
+        <p>
+          Store positions as floats and only truncate to integers at draw time. Accumulate
+          fractional movement across frames so entities never stutter:
+        </p>
+
+        <pre data-lang="eris"><code>// Store positions as floats to accumulate fractional movement
+raw {
+    static float g_px = 100.5f, g_py = 200.0f;
+    float player_draw_x() { return g_px; }
+// Truncate to integer only at draw time - never stutter
+    float player_draw_y() { return g_py; }
+}
+
+fn v player_draw() {
+    i sx = cast(i) player_draw_x();
+    i sy = cast(i) player_draw_y();
+    draw_sprite(sheet, sheet_w, frame * 16, 0, 16, 16, sx, sy, 1, facing_left, false);
+}</code></pre>
+
+        <h3>Palette swapping</h3>
+        <p>
+          Swap enemy colour palettes for team colours, hurt flashes, or night mode by
+          replacing specific colour values in the pixel buffer at draw time. The cheapest
+          approach uses <code>color_lerp</code> to blend from the original to a target palette
+          colour based on how close the pixel is to a reference colour:
+        </p>
+
+        <pre data-lang="eris"><code>// Pairs of source and replacement colours, up to 8 swaps
+raw {
+    static uint32_t g_palette_from[8];
+    static uint32_t g_palette_to[8];
+    static int      g_npalette = 0;
+    static float    g_palette_thresh = 0.1f;
+// Register a colour swap: any pixel close to "from" becomes "to"
+
+    void palette_add(uint32_t from, uint32_t to) {
+        if (g_npalette >= 8) return;
+        g_palette_from[g_npalette] = from;
+        g_palette_to[g_npalette]   = to;
+        g_npalette++;
+// Check each registered swap and return the replacement if close enough
+    }
+// Euclidean distance in RGB space, normalised to [0, 1]
+
+    uint32_t palette_remap(uint32_t px) {
+        for (int k = 0; k < g_npalette; k++) {
+// Close enough: apply the swap
+            int dr = (int)color_r(px) - (int)color_r(g_palette_from[k]);
+            int dg = (int)color_g(px) - (int)color_g(g_palette_from[k]);
+            int db = (int)color_b(px) - (int)color_b(g_palette_from[k]);
+            float dist = sqrtf(dr*dr + dg*dg + db*db) / 441.0f;
+// No swap matched: return the original pixel unchanged
+            if (dist < g_palette_thresh) return g_palette_to[k];
+        }
+        return px;
+// Reset all swaps (call between entities with different palettes)
+    }
+
+    void palette_clear() { g_npalette = 0; }
+}</code></pre>
+
+        <h3>Outline / silhouette pass</h3>
+        <p>
+          Draw a sprite one pixel in each cardinal direction in a shadow or outline colour
+          before drawing the sprite itself. Keep it cheap by only doing it for a few
+          entities (the player, selected objects):
+        </p>
+
+        <pre data-lang="eris"><code>// Draw the sprite shifted in all 8 directions in the outline colour
+fn v draw_outlined_sprite(i sx, i sy, i frame_x, i frame_y, i fw, i fh, u outline_col) {
+    i ox = -1;
+    lp (ox lte 1) {
+        i oy = -1;
+// Inner loop: 3x3 offsets centred on (0,0)
+        lp (oy lte 1) {
+// Skip the centre position - that is where the real sprite goes
+            chk (ox neq 0 or oy neq 0) {
+// Draw one offset copy; black (0x000000) is the transparency key
+                draw_sprite_key(sheet, sheet_w, frame_x, frame_y, fw, fh,
+                                sx + ox, sy + oy, 1, false, false, 0x000000);
+            }
+            oy++;
+        }
+        ox++;
+// Draw the actual sprite on top of all the outline copies
+    }
+    draw_sprite_key(sheet, sheet_w, frame_x, frame_y, fw, fh, sx, sy, 1, false, false, 0x000000);
+}</code></pre>
+      </div>
+
+      <div class="section">
+        <a class="section-anchor" id="render-layers"></a>
+        <h2>Layered Rendering</h2>
+        <p class="section-intro">
+          Games with parallax backgrounds, foreground decoration, and UI all need a defined
+          draw order. Rather than scattering draw calls through update code, collect draw
+          commands into sorted layers and flush them in one pass.
+        </p>
+
+        <pre data-lang="eris"><code>// Render layers in back-to-front order
+en DrawLayer {
+    LAYER_BG      = 0,
+    LAYER_SHADOW  = 1,
+    LAYER_WORLD   = 2,
+    LAYER_ENTITY  = 3,
+    LAYER_FX      = 4,
+    LAYER_UI      = 5,
+    LAYER_COUNT   = 6
+};
+// One draw command: layer, depth-sort key, source rect, flip, tint
+
+raw {
+    struct DrawCmd {
+        int32_t layer;
+        int32_t sort_y;
+        int32_t sx, sy;
+        int32_t frame_x, frame_y, fw, fh;
+// Submit a draw command; the actual draw is deferred until flush
+        bool    flip_h;
+        uint32_t tint;
+    };
+
+    static DrawCmd g_cmds[2048];
+    static int     g_ncmds = 0;
+
+    void draw_submit(int layer, int sort_y, int sx, int sy,
+// Sort all pending commands: by layer first, then by Y for depth
+                     int fx, int fy, int fw, int fh, bool flip, uint32_t tint) {
+        if (g_ncmds >= 2048) return;
+        g_cmds[g_ncmds++] = {layer, sort_y, sx, sy, fx, fy, fw, fh, flip, tint};
+    }
+
+    void draw_flush() {
+        std::sort(g_cmds, g_cmds + g_ncmds, [](const DrawCmd& a, const DrawCmd& b) {
+// Blit each sprite in sorted order
+            if (a.layer != b.layer) return a.layer < b.layer;
+            return a.sort_y < b.sort_y;
+        });
+        for (int k = 0; k < g_ncmds; k++) {
+// Reset the command buffer for the next frame
+            DrawCmd& c = g_cmds[k];
+            draw_sprite_key(sheet_pixels, sheet_w,
+                            c.frame_x, c.frame_y, c.fw, c.fh,
+                            c.sx, c.sy, 1, c.flip_h, false, 0x000000);
+        }
+// Submit player sprite at entity layer, sorted by feet Y coordinate
+        g_ncmds = 0;
+    }
+}
+
+// Submit shadow at shadow layer (always behind the entity)
+fn v player_draw() {
+    draw_submit(DrawLayer.LAYER_ENTITY, cast(i)player_y() + 16,
+                screen_x(), screen_y(), frame_x, 0, 16, 24, facing_left, 0xFFFFFF);
+}
+
+fn v shadow_draw(f wx, f wy) {
+// Flush after all submissions: background -> shadows -> world -> entities -> fx
+    draw_submit(DrawLayer.LAYER_SHADOW, 0,
+                cam_to_screen_x(wx) - 6, cam_to_screen_y(wy) + 14,
+                48, 0, 12, 4, false, 0x000000);
+}
+// HUD is drawn after flush, always on top
+
+lp (win_is_open()) {
+    draw_clear(COL_BLACK);
+    world_draw_bg();
+    player_draw();
+    enemies_draw_all();
+    particles_draw();
+    draw_flush();
+    hud_draw();
+    win_present();
+}</code></pre>
+
+        <p>
+          Entities at the same layer are sorted by their bottom Y coordinate
+          (<code>sort_y</code>), which gives correct painter's-algorithm depth ordering
+          for a top-down or isometric perspective without any depth buffer.
+        </p>
+      </div>
+
+      <div class="section">
+        <a class="section-anchor" id="render-offscreen"></a>
+        <h2>Offscreen Buffers</h2>
+        <p class="section-intro">
+          Eris does not have a built-in render-to-texture facility, but you can create
+          additional pixel buffers in <code>raw{}</code> and use <code>draw_blit</code> to
+          composite them onto the framebuffer. This enables post-processing effects,
+          viewport scaling, and multi-pass rendering.
+        </p>
+
+        <pre data-lang="eris"><code>raw {
+    #include &lt;cstdint&gt;
+    #include &lt;vector&gt;
+// Low-resolution render target: 320x180 logical pixels
+    #include &lt;cstring&gt;
+// Pixel buffer initialised to transparent black
+
+    static const int RT_W = 320, RT_H = 180;
+// Clear the render target to a solid colour
+    static std::vector&lt;uint32_t&gt; g_rt(RT_W * RT_H, 0);
+
+    void rt_clear(uint32_t col) {
+        std::fill(g_rt.begin(), g_rt.end(), col);
+    }
+// Safe single-pixel write with bounds check
+
+    void rt_set_pixel(int x, int y, uint32_t col) {
+        if (x < 0 || x >= RT_W || y < 0 || y >= RT_H) return;
+        g_rt[y * RT_W + x] = col;
+    }
+// Expose the raw pixel pointer for use with draw_blit
+
+    uint32_t* rt_pixels() { return g_rt.data(); }
+    int rt_w() { return RT_W; }
+    int rt_h() { return RT_H; }
+}
+
+// Scale to fill the window, centred
+fn v render_scene_lowres() {
+    rt_clear(0x000000);
+// Nearest-neighbour upscale: each logical pixel becomes scale*scale screen pixels
+    tilemap_draw_to_rt();
+    player_draw_to_rt();
+}
+
+fn v composite_to_screen() {
+    i scale = 4;
+    i dx = (win_width()  - rt_w() * scale) / 2;
+    i dy = (win_height() - rt_h() * scale) / 2;
+
+    flp (i y = 0; y lt rt_h(); y++) {
+        flp (i x = 0; x lt rt_w(); x++) {
+            u col = rt_pixels()[y * rt_w() + x];
+            draw_rect_fill(dx + x*scale, dy + y*scale, scale, scale, col);
+        }
+    }
+}</code></pre>
+
+        <div class="insight yellow">
+          Scaling the offscreen buffer with a <code>draw_rect_fill</code> per pixel is
+          the simplest approach but is O(RT_W × RT_H × scale²). For a 320×180 buffer at
+          4× scale, this is 921,600 rect fills per frame — acceptable for 60 fps on modern
+          hardware but not fast. For larger buffers, writing a custom nearest-neighbour blit
+          in <code>raw{}</code> that uses <code>memcpy</code> per row is substantially faster.
+        </div>
+      </div>
+
+      <div class="section">
+        <a class="section-anchor" id="proc-seeded"></a>
+        <h2>Seeded &amp; Reproducible Worlds</h2>
+        <p class="section-intro">
+          For roguelikes and procedurally generated games, the same seed must always produce
+          the same world. Eris's RNG is deterministic, but you need to control when it is
+          seeded and ensure non-world code (UI, audio, particles) does not consume RNG rolls
+          that would shift world generation.
+        </p>
+
+        <p>
+          The clean solution is a second, independent RNG for world generation that is
+          seeded separately and never touched by gameplay code:
+        </p>
+
+        <pre data-lang="eris"><code>// Separate RNG for world generation; never used by gameplay or UI code
+raw {
+    #include &lt;cstdint&gt;
+// Seed with a non-zero value; xorshift is undefined for zero state
+
+    static uint32_t g_world_state = 0;
+
+    void world_rng_seed(uint32_t seed) {
+        g_world_state = seed == 0 ? 0xDEADBEEF : seed;
+// Xorshift32: fast, period 2^32-1, no heap allocation
+    }
+
+    uint32_t world_rng_next() {
+        g_world_state ^= g_world_state << 13;
+        g_world_state ^= g_world_state >> 17;
+        g_world_state ^= g_world_state << 5;
+// Integer in [0, n)
+        return g_world_state;
+    }
+
+    int world_rng_int(int n) {
+// Float in [0, 1) using the low 23 mantissa bits
+        return (int)(world_rng_next() % (uint32_t)n);
+    }
+
+    float world_rng_f() {
+        return (float)(world_rng_next() & 0x7FFFFF) / (float)0x7FFFFF;
+    }
+}</code></pre>
+
+        <p>
+          Seed this RNG from a player-visible run seed at the start of each run. Log the seed
+          in the save file so players can reproduce a run:
+        </p>
+
+        <pre data-lang="eris"><code>fn v start_run(i seed) {
+// Seed the world RNG from the run seed before any generation calls
+    world_rng_seed(cast(u) seed);
+// Persist the seed so players can replay the same run
+    save_set_i("last_seed", seed);
+    save_write("save.dat");
+
+// Generate the dungeon using the seeded world RNG throughout
+    dungeon_init(60, 45, 0, 1);
+    dungeon_gen(10, 4, 9);
+    dungeon_connect();
+    scatter_loot();
+// Populate loot after rooms are placed, using the same world RNG
+}
+
+fn v scatter_loot() {
+// Only scatter loot in one-third of rooms on average
+    flp (i k = 1; k lt dungeon_room_count(); k++) {
+        chk (world_rng_int(3) eq 0) {
+// Place loot at the room centre; item type is also world-RNG-determined
+            i cx = dungeon_room_x(k) + dungeon_room_w(k) / 2;
+            i cy = dungeon_room_y(k) + dungeon_room_h(k) / 2;
+            spawn_loot(cx * 16, cy * 16, world_rng_int(4));
+        }
+    }
+}</code></pre>
+      </div>
+
+      <div class="section">
+        <a class="section-anchor" id="proc-autotile"></a>
+        <h2>Autotiling</h2>
+        <p class="section-intro">
+          Autotiling selects the correct sprite variant for a tile based on which neighbouring
+          tiles are of the same type. The neighbour bitmask approach encodes all eight
+          neighbours into a single integer, which becomes a lookup index into a variant table.
+        </p>
+
+        <p>
+          Eris provides <code>tilegen_neighbor_flags</code> for cardinal neighbours (N/E/S/W),
+          returning a 4-bit mask. For a full 8-neighbour (Wang tile) system, compute the mask
+          yourself:
+        </p>
+
+        <pre data-lang="eris"><code>// Compute the 8-bit neighbour bitmask: bit k set if neighbour k matches
+raw {
+    int autotile_mask(int col, int row, int match_id) {
+// Cardinal and diagonal neighbour offsets (N, E, S, W, NE, SE, SW, NW)
+        int mask = 0;
+        int dx[] = {0, 1, 0, -1, 1, 1, -1, -1};
+        int dy[] = {-1, 0, 1, 0, -1, 1, 1, -1};
+// Out-of-bounds neighbours are treated as matching (solid border)
+        for (int k = 0; k < 8; k++) {
+            int nc = col + dx[k];
+            int nr = row + dy[k];
+            if (nc < 0 || nr < 0 || nc >= tilemap_cols() || nr >= tilemap_rows()) {
+// Set the bit for this neighbour if it has the matching tile ID
+                mask |= (1 << k);
+                continue;
+            }
+            if (tilemap_get(nc, nr) == match_id) mask |= (1 << k);
+        }
+// Variant lookup table indexed by the 8-bit bitmask
+        return mask;
+    }
+
+// Register the sprite variant that corresponds to a given neighbour mask
+    static int g_tile_variant[256];
+    static int g_nvariants = 0;
+
+    void autotile_register(int mask, int variant) {
+        g_tile_variant[mask & 0xFF] = variant;
+// Apply autotile variants to all matching tiles in the current map
+    }
+
+    int autotile_lookup(int mask) {
+        return g_tile_variant[mask & 0xFF];
+// Only process tiles of the type we are autotiling
+    }
+}
+// Store the chosen variant in the ctilemap for the renderer to use
+
+fn v autotile_build_map() {
+    flp (i row = 0; row lt tilemap_rows(); row++) {
+        flp (i col = 0; col lt tilemap_cols(); col++) {
+            chk (tilemap_get(col, row) eq 1) {
+                i mask    = autotile_mask(col, row, 1);
+                i variant = autotile_lookup(mask);
+                ctilemap_set_variant(col, row, variant);
+            }
+        }
+    }
+}</code></pre>
+      </div>
+
+      <div class="section">
+        <a class="section-anchor" id="proc-rooms"></a>
+        <h2>Room Population</h2>
+        <p class="section-intro">
+          The dungeon generator places rooms and corridors, but filling them with enemies,
+          items, and interactive objects in a controlled way requires a separate population
+          pass. The key constraint is that the population must feel deliberate, not random
+          — a starting room should never have enemies, boss rooms must have a boss.
+        </p>
+
+        <pre data-lang="eris"><code>// Semantic labels for each room role
+en RoomKind {
+    ROOM_START   = 0,
+    ROOM_NORMAL  = 1,
+    ROOM_ELITE   = 2,
+    ROOM_BOSS    = 3,
+    ROOM_SHOP    = 4,
+    ROOM_END     = 5
+};
+
+// Assign a role to every room before placing any entities
+fn v assign_room_kinds() {
+    i n = dungeon_room_count();
+
+    flp (i k = 0; k lt n; k++) {
+// First room: safe spawn, no enemies
+        i kind = RoomKind.ROOM_NORMAL;
+// Last room: exit portal
+        chk (k eq 0)     { kind = RoomKind.ROOM_START; }
+// Middle room: boss encounter
+        el chk (k eq n-1){ kind = RoomKind.ROOM_END; }
+// 1-in-5 chance of a shop
+        el chk (k eq n/2){ kind = RoomKind.ROOM_BOSS; }
+// 1-in-4 chance of an elite fight
+        el chk (world_rng_int(5) eq 0) { kind = RoomKind.ROOM_SHOP; }
+        el chk (world_rng_int(4) eq 0) { kind = RoomKind.ROOM_ELITE; }
+// Populate one room after the player enters it
+        ctilemap_set_data(dungeon_room_x(k), dungeon_room_y(k), kind);
+    }
+// Read the role that was assigned during world generation
+}
+// Spawn point: centre of the room in world pixels
+
+fn v populate_room(i room_idx) {
+    i kind = ctilemap_get_data(dungeon_room_x(room_idx), dungeon_room_y(room_idx));
+// Normal room: 1-3 random enemies of type 0 or 1
+    i cx   = (dungeon_room_x(room_idx) + dungeon_room_w(room_idx) / 2) * 16;
+    i cy   = (dungeon_room_y(room_idx) + dungeon_room_h(room_idx) / 2) * 16;
+
+    match (kind) {
+        case RoomKind.ROOM_NORMAL {
+            i count = 1 + world_rng_int(3);
+            flp (i k = 0; k lt count; k++) {
+                f ox = cast(f)(world_rng_int(dungeon_room_w(room_idx) - 2) + 1) * 16.0;
+                f oy = cast(f)(world_rng_int(dungeon_room_h(room_idx) - 2) + 1) * 16.0;
+                enemy_spawn(dungeon_room_x(room_idx)*16 + cast(i)ox,
+                            dungeon_room_y(room_idx)*16 + cast(i)oy,
+                            world_rng_int(2), 3);
+// Elite: one tough enemy of type 2
+            }
+        }
+        case RoomKind.ROOM_ELITE {
+// Boss: one high-HP enemy of type 3
+            enemy_spawn(cx, cy, 2, 8);
+        }
+        case RoomKind.ROOM_BOSS {
+// Shop: place item vendors at the room centre
+            enemy_spawn(cx, cy, 3, 20);
+        }
+        case RoomKind.ROOM_SHOP {
+// End: spawn the level exit
+            spawn_shop(cx, cy);
+        }
+        case RoomKind.ROOM_END {
+            spawn_exit(cx, cy);
+        }
+    }
+}</code></pre>
+      </div>
+
+      <div class="section">
+        <a class="section-anchor" id="ersl-walkthrough"></a>
+        <h2>.ersl Library: Full Walkthrough</h2>
+        <p class="section-intro">
+          The <a href="ersl.html">Eris Libraries</a> page covers the mechanics. This walkthrough
+          builds a complete, practical library from scratch — a fixed-timestep physics integrator
+          that any game can drop in — and covers every decision along the way.
+        </p>
+
+        <div class="walkthrough-step">
+          <div class="ws-num">1</div>
+          <div class="ws-body">
+            <h4>Decide the public API before writing any code</h4>
+            <p>
+              What does the calling game need to call, and in what order? For a physics
+              integrator: <code>init</code> once, <code>body_add</code> to register objects,
+              <code>step</code> each frame, <code>body_pos</code>/<code>body_vel</code> to
+              read results. Everything else is private to the library.
+            </p>
+          </div>
+        </div>
+
+        <div class="walkthrough-step">
+          <div class="ws-num">2</div>
+          <div class="ws-body">
+            <h4>Write the C++ core in raw{}</h4>
+            <p>
+              All heavy lifting — the integrator loop, the struct layout, the math — goes in
+              <code>raw{}</code>. It can use any C++ feature. Eris <code>fn</code> wrappers
+              come later and should be thin.
+            </p>
+          </div>
+        </div>
+
+        <div class="walkthrough-step">
+          <div class="ws-num">3</div>
+          <div class="ws-body">
+            <h4>Write thin fn wrappers</h4>
+            <p>
+              Each <code>fn</code> calls one or two C++ functions from the <code>raw{}</code>
+              block. It should not contain logic. The Eris layer is purely about making the API
+              callable from Eris syntax.
+            </p>
+          </div>
+        </div>
+
+        <p>Here is the complete library:</p>
+
+        <pre data-lang="eris"><code>// Fixed-timestep physics integrator as a self-contained .ersl library
+ns FixedPhys {
+
+// All C++ implementation lives in raw{}
+raw {
+    #include &lt;cmath&gt;
+
+    struct Body {
+// Body: position, velocity, accumulated force, mass, drag, active flag
+        float x, y;
+        float vx, vy;
+        float ax, ay;
+        float mass;
+        float drag;
+        bool  active;
+    };
+
+    static const int MAX_BODIES = 128;
+// Physics state: body pool, active count, accumulator, timestep, gravity
+    static Body   g_bodies[128];
+    static int    g_nbodies = 0;
+    static float  g_accum   = 0.0f;
+    static float  g_timestep = 1.0f / 60.0f;
+    static float  g_gravity  = 0.0f;
+// Initialise the integrator; call once before adding any bodies
+
+    void fp_init(float timestep, float gravity) {
+        g_accum    = 0.0f;
+        g_timestep = timestep > 0.0f ? timestep : 1.0f/60.0f;
+        g_gravity  = gravity;
+        g_nbodies  = 0;
+// Add a body; returns its index (-1 if the pool is full)
+    }
+
+    int fp_add(float x, float y, float mass, float drag) {
+        if (g_nbodies >= MAX_BODIES) return -1;
+        int k = g_nbodies++;
+        g_bodies[k] = {x, y, 0,0, 0,0, mass, drag, true};
+// Accumulate a force onto a body (converted to acceleration by mass)
+        return k;
+    }
+
+    void fp_force(int k, float fx, float fy) {
+        if (k < 0 || k >= g_nbodies) return;
+// Private integration step: apply gravity, integrate velocity and position
+        g_bodies[k].ax += fx / g_bodies[k].mass;
+        g_bodies[k].ay += fy / g_bodies[k].mass;
+    }
+// Apply gravity to vertical acceleration
+
+// Semi-implicit Euler: update velocity from acceleration
+    static void fp_integrate(float dt) {
+        for (int k = 0; k < g_nbodies; k++) {
+// Exponential drag: frame-rate independent
+            if (!g_bodies[k].active) continue;
+            g_bodies[k].ay += g_gravity;
+// Integrate position from velocity
+            g_bodies[k].vx += g_bodies[k].ax * dt;
+            g_bodies[k].vy += g_bodies[k].ay * dt;
+// Clear accumulated forces for the next step
+            float d = powf(1.0f - g_bodies[k].drag, dt);
+            g_bodies[k].vx *= d;
+            g_bodies[k].vy *= d;
+            g_bodies[k].x  += g_bodies[k].vx * dt;
+// Fixed-timestep loop: consume accumulated time in fixed-size bites
+            g_bodies[k].y  += g_bodies[k].vy * dt;
+            g_bodies[k].ax  = 0;
+            g_bodies[k].ay  = 0;
+        }
+    }
+// Read-only accessors for position and velocity
+
+    void fp_step(float frame_dt) {
+        g_accum += frame_dt;
+// Public Eris API: thin wrappers over the raw{} functions
+        while (g_accum >= g_timestep) {
+            fp_integrate(g_timestep);
+// Expose pool size and default timestep as named constants
+            g_accum -= g_timestep;
+        }
+    }
+
+    float fp_x(int k)    { return k >= 0 && k < g_nbodies ? g_bodies[k].x  : 0; }
+    float fp_y(int k)    { return k >= 0 && k < g_nbodies ? g_bodies[k].y  : 0; }
+    float fp_vx(int k)   { return k >= 0 && k < g_nbodies ? g_bodies[k].vx : 0; }
+    float fp_vy(int k)   { return k >= 0 && k < g_nbodies ? g_bodies[k].vy : 0; }
+}
+
+const i MAX_BODIES = 128;
+const f DEFAULT_TIMESTEP = 0.016666;
+
+fn v  init(f timestep, f gravity) { fp_init(timestep, gravity); }
+fn i  body_add(f x, f y, f mass, f drag) { ret fp_add(x, y, mass, drag); }
+fn v  body_force(i k, f fx, f fy) { fp_force(k, fx, fy); }
+fn v  step(f dt) { fp_step(dt); }
+fn f  body_x(i k)  { ret fp_x(k); }
+fn f  body_y(i k)  { ret fp_y(k); }
+fn f  body_vx(i k) { ret fp_vx(k); }
+fn f  body_vy(i k) { ret fp_vy(k); }
+
+}</code></pre>
+
+        <p>Usage from a game:</p>
+
+        <pre data-lang="eris"><code>// Import the physics library
+add "lib/fixedphys.ersl";
+
+// 120 Hz fixed timestep with gravity pointing down
+FixedPhys.init(1.0 / 120.0, 9.81);
+
+// Register the player body at position (400, 100) with low drag
+i player_body = FixedPhys.body_add(400.0, 100.0, 1.0, 0.01);
+// Register a heavier box body with no drag
+i box_body    = FixedPhys.body_add(300.0, 50.0,  5.0, 0.0);
+
+// Each frame: step the simulation by the real frame delta
+lp (win_is_open()) {
+    f dt = time_delta();
+    FixedPhys.step(dt);
+// Apply a horizontal force while the key is held
+
+    chk (input_held(Key.KEY_LEFT)) {
+        FixedPhys.body_force(player_body, -800.0, 0.0);
+    }
+
+// Draw the player body as a circle at its current simulated position
+    draw_circle_fill(cast(i)FixedPhys.body_x(player_body),
+                     cast(i)FixedPhys.body_y(player_body), 10, COL_CYAN);
+}</code></pre>
+      </div>
+
+      <div class="section">
+        <a class="section-anchor" id="ersl-versioning"></a>
+        <h2>Library Versioning &amp; Compatibility</h2>
+        <p>
+          There are no include guards, no package registry, and no version resolution in Eris.
+          Compatibility is a convention problem, not a compiler problem. These practices prevent
+          the most common breakage:
+        </p>
+
+        <div class="table-wrap"><table>
+          <thead><tr><th>Practice</th><th>Why</th></tr></thead>
+          <tbody>
+            <tr>
+              <td>Expose <code>const i VERSION_MAJOR</code> and <code>VERSION_MINOR</code></td>
+              <td>Calling code can assert at startup that the version matches what it was written against</td>
+            </tr>
+            <tr>
+              <td>Never remove a public <code>fn</code> — deprecate with a wrapper</td>
+              <td>Removing a function breaks all callers. Add a new function, keep the old one calling it</td>
+            </tr>
+            <tr>
+              <td>Namespace all C++ identifiers in <code>raw{}</code> with a prefix</td>
+              <td>C++ inside <code>raw{}</code> has no namespace — two libraries with the same internal function name will clash</td>
+            </tr>
+            <tr>
+              <td>Document the init call order explicitly</td>
+              <td>Libraries that depend on other libraries being initialised first will silently misbehave if called in the wrong order</td>
+            </tr>
+          </tbody>
+        </table></div>
+      </div>
+
+      <div class="section">
+        <a class="section-anchor" id="platform-crosscompile"></a>
+        <h2>Cross-Compilation</h2>
+        <p class="section-intro">
+          The <code>--windows</code> flag switches the compiler to <code>x86_64-w64-mingw32-g++</code>
+          and enables <code>-static -static-libgcc -static-libstdc++</code>. The resulting
+          <code>.exe</code> is fully self-contained. Several things change in this mode that
+          require deliberate handling.
+        </p>
+
+        <h3>File paths</h3>
+        <p>
+          Windows uses backslashes. Code that builds paths with forward slashes works in Wine
+          and modern Windows, but passing paths to Win32 APIs inside <code>raw{}</code>
+          requires using <code>\\</code> or converting at the boundary. Relative paths work
+          the same way on both platforms.
+        </p>
+
+        <h3>No TTF fonts</h3>
+        <p>
+          <code>font_load_ttf</code> always returns <code>false</code> in Windows builds.
+          Always provide a fallback:
+        </p>
+
+        <pre data-lang="eris"><code>// TTF loading fails silently on Windows; always provide a BMP fallback
+chk (not font_load_ttf("assets/font.ttf", 16)) {
+// Fall back to a 8x8 BMP font atlas if TTF is unavailable
+    font_load_bmp("assets/font.bmp", 8, 8);
+}</code></pre>
+
+        <h3>Audio works without ffplay</h3>
+        <p>
+          On Windows, audio goes through <code>waveOut</code> directly — no <code>ffplay</code>
+          required. <code>audio_ok()</code> returns <code>true</code> unconditionally on Windows.
+          On Linux, it only returns <code>true</code> if <code>ffplay</code> is on PATH.
+          Guard audio-dependent logic:
+        </p>
+
+        <pre data-lang="eris"><code>// Guard all audio calls: audio_ok() is false on Linux without ffplay
+chk (audio_ok()) {
+    sfx_jump();
+}</code></pre>
+
+        <h3>Linking external libraries for Windows</h3>
+        <p>
+          When using <code>@eris_link</code> in cross-compiled builds, the library must have
+          a MinGW-compatible static build. Most Linux system libraries do not. Either ship a
+          pre-built <code>.a</code> alongside your source or guard the include with a platform
+          check in <code>raw{}</code>:
+        </p>
+
+        <pre data-lang="eris"><code>raw {
+// Linux: POSIX sockets
+    #ifndef _WIN32
+        #include &lt;sys/socket.h&gt;
+// Windows: Winsock2; link against ws2_32.lib via the @eris_link pragma
+    #else
+        #include &lt;winsock2.h&gt;
+        // @eris_link ws2_32
+    #endif
+}</code></pre>
+      </div>
+
+      <div class="section">
+        <a class="section-anchor" id="platform-guards"></a>
+        <h2>Platform Guards</h2>
+        <p>
+          Eris has no conditional compilation syntax — all branching on platform must happen
+          inside <code>raw{}</code> using standard C preprocessor directives. Wrap
+          platform-specific code in <code>#ifdef _WIN32</code> / <code>#else</code> blocks
+          and expose a uniform Eris API from both branches:
+        </p>
+
+        <pre data-lang="eris"><code>raw {
+// Windows: use APPDATA for save files
+    #ifdef _WIN32
+        #include &lt;windows.h&gt;
+        std::string get_save_dir() {
+            char buf[MAX_PATH];
+            SHGetFolderPathA(NULL, CSIDL_APPDATA, NULL, 0, buf);
+            return std::string(buf) + "\\MyGame\\";
+// Linux/macOS: use HOME directory
+        }
+    #else
+        #include &lt;cstdlib&gt;
+        #include &lt;sys/stat.h&gt;
+        std::string get_save_dir() {
+            const char* home = getenv("HOME");
+// Create the save directory if it does not exist
+            return std::string(home ? home : ".") + "/.mygame/";
+// Windows: CreateDirectoryA silently succeeds if the directory exists
+        }
+    #endif
+// Linux: mkdir with rwxr-xr-x permissions; EEXIST is not an error
+
+    bool ensure_save_dir() {
+        std::string dir = get_save_dir();
+        #ifdef _WIN32
+            CreateDirectoryA(dir.c_str(), NULL);
+        #else
+// Convenience wrapper: build a full path inside the save directory
+            mkdir(dir.c_str(), 0755);
+        #endif
+        return true;
+    }
+}
+// Ensure the directory exists before the first write
+
+fn s save_path(s filename) {
+    ret get_save_dir() + filename;
+}
+
+fn v game_save() {
+    ensure_save_dir();
+    save_write(save_path("save.dat"));
+}</code></pre>
+      </div>
+
+      <div class="section">
+        <a class="section-anchor" id="perf-profiling"></a>
+        <h2>Profiling</h2>
+        <p>
+          The simplest profiling tool available in Eris is <code>time_ms()</code> used as
+          manual section timers. No external tools required.
+        </p>
+
+        <pre data-lang="eris"><code>// Minimal section profiler using the built-in millisecond timer
+raw {
+    static float g_timer_start = 0.0f;
+    static float g_last_ms     = 0.0f;
+// prof_begin/end bracket the section to measure
+
+    void prof_begin() { g_timer_start = time_ms(); }
+    float prof_end()  { g_last_ms = time_ms() - g_timer_start; return g_last_ms; }
+    float prof_last() { return g_last_ms; }
+// Time the enemy update pass
+}
+
+prof_begin();
+// Time the full draw pass
+enemies_update(dt);
+f enemy_ms = prof_end();
+
+prof_begin();
+draw_clear(COL_BLACK);
+// Display FPS and per-section timings in the top-left corner
+tilemap_draw();
+enemies_draw();
+player_draw();
+f draw_ms = prof_end();
+
+draw_label_int(4,  4, "FPS:",  cast(i)time_fps(),  1, COL_LTGRAY);
+draw_float(4, 14, enemy_ms, 2, 1, COL_YELLOW);
+draw_text(60, 14, "ms enemies", 1, COL_LTGRAY);
+draw_float(4, 24, draw_ms, 2, 1, COL_CYAN);
+draw_text(60, 24, "ms draw", 1, COL_LTGRAY);</code></pre>
+
+        <p>
+          For deeper profiling, use the <code>--emit</code> flag to get the generated C++
+          and run it through a standard profiler like <code>perf</code>, <code>valgrind
+          --tool=callgrind</code>, or <code>gprof</code>. The generated code maps
+          closely to your Eris source — function names are preserved verbatim.
+        </p>
+
+        <pre data-lang="bash"><code># Emit the generated C++ to a file
+./eris game.ers --emit > game.cpp
+# Compile with gprof instrumentation
+g++ -std=c++20 -O2 -pg game.cpp -o game_prof
+# Run the game to generate profiling data
+./game_prof
+# View the profiling report
+gprof game_prof gmon.out | less</code></pre>
+
+        <div class="callout info">
+          <div class="callout-title">The biggest wins are always algorithmic</div>
+          <p>Before profiling micro-optimisations, make sure you are not doing O(n²) work
+          where O(n) is possible. Broad-phase collision culling, spatial hashing, and
+          loop count reduction routinely give 10–100× improvements that no amount of
+          cache tuning can match.</p>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<script>
+const links = document.querySelectorAll('.sidebar-links a');
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      const id = e.target.id;
+      links.forEach(l => {
+        l.classList.toggle('active', l.getAttribute('href') === '#' + id);
+      });
+    }
+  });
+}, { rootMargin: '-20% 0px -70% 0px' });
+document.querySelectorAll('.section-anchor').forEach(a => observer.observe(a));
+</script>
+</body>
+</html>

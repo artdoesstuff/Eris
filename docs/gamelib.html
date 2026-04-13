@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Eris — Game Library</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="topnav">
+  <div class="topnav-inner">
+    <a href="index.html" class="nav-logo">
+      <div class="nav-logo-mark">E</div>
+      <span class="nav-logo-text">Eris</span>
+    </a>
+    <ul class="nav-links">
+      <li><a href="index.html">Getting Started</a></li>
+      <li><a href="language.html">Language</a></li>
+      <li><a href="stdlib.html">Standard Library</a></li>
+      <li><a href="gamelib.html" class="active">Game Library</a></li>
+      <li><a href="ersl.html">Eris Libraries</a></li>
+      <li><a href="advanced.html">Advanced</a></li>
+      <li><a href="examples.html">Examples</a></li>
+    </ul>
+    <span class="nav-version">v1.0</span>
+  </div>
+</nav>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-group">
+      <div class="sidebar-label">Core</div>
+      <ul class="sidebar-links">
+        <li><a href="#window">Window</a></li>
+        <li><a href="#colour">Colour</a></li>
+        <li><a href="#draw">Draw</a></li>
+        <li><a href="#font">Font</a></li>
+        <li><a href="#input">Input</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-label">Audio</div>
+      <ul class="sidebar-links">
+        <li><a href="#audio">Audio</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-label">World</div>
+      <ul class="sidebar-links">
+        <li><a href="#noise">Noise</a></li>
+        <li><a href="#tween">Tween</a></li>
+        <li><a href="#tilemap">Tilemap</a></li>
+        <li><a href="#ctilemap">Custom Tilemap</a></li>
+        <li><a href="#procgen">Procedural Generation</a></li>
+        <li><a href="#camera">Camera</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-label">Effects &amp; UI</div>
+      <ul class="sidebar-links">
+        <li><a href="#particles">Particles</a></li>
+        <li><a href="#timers">Timers</a></li>
+        <li><a href="#ui">UI Widgets</a></li>
+        <li><a href="#floatfmt">Float Formatting</a></li>
+      </ul>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="content">
+
+      <div class="page-header">
+        <div class="page-tag">Game Library</div>
+        <h1>Game Library</h1>
+        <p>Built into every <code>.ers</code> program. No <code>add</code> statement required.
+        The API is identical on Linux and Windows.</p>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="window"></a>
+        <h2>Window</h2>
+        <p>The window owns a flat pixel framebuffer. All draw calls write to it;
+        <code>win_present()</code> blits it to the screen each frame.
+        Origin (0, 0) is top-left — X increases rightward, Y increases downward.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>win_open(w, h, title)</code></td><td><code>v</code></td><td>Open a window of the given pixel size</td></tr>
+            <tr><td><code>win_close()</code></td><td><code>v</code></td><td>Close the window and end the run loop</td></tr>
+            <tr><td><code>win_present()</code></td><td><code>v</code></td><td>Flush the framebuffer to the screen</td></tr>
+            <tr><td><code>win_clear(col)</code></td><td><code>v</code></td><td>Fill the entire framebuffer with a colour</td></tr>
+            <tr><td><code>win_set_pixel(x, y, col)</code></td><td><code>v</code></td><td>Write a single pixel</td></tr>
+            <tr><td><code>win_is_open()</code></td><td><code>b</code></td><td>True while the window has not been closed</td></tr>
+            <tr><td><code>win_width()</code></td><td><code>i</code></td><td>Window width in pixels</td></tr>
+            <tr><td><code>win_height()</code></td><td><code>i</code></td><td>Window height in pixels</td></tr>
+            <tr><td><code>win_poll()</code></td><td><code>b</code></td><td>Dequeue one event; true while events remain</td></tr>
+            <tr><td><code>win_ev_kind()</code></td><td><code>i</code></td><td>Type of the current event (see EvKind enum)</td></tr>
+            <tr><td><code>win_ev_key()</code></td><td><code>i</code></td><td>Key or button code for the current event</td></tr>
+            <tr><td><code>win_ev_mx()</code></td><td><code>i</code></td><td>Mouse X at the time of the current event</td></tr>
+            <tr><td><code>win_ev_my()</code></td><td><code>i</code></td><td>Mouse Y at the time of the current event</td></tr>
+          </tbody>
+        </table></div>
+
+        <h3>EvKind enum</h3>
+        <ul class="pill-list">
+          <li>EV_NONE</li><li>EV_QUIT</li><li>EV_KEYDOWN</li><li>EV_KEYUP</li>
+          <li>EV_MOUSEMOVE</li><li>EV_MOUSEDOWN</li><li>EV_MOUSEUP</li>
+        </ul>
+
+        <h3>Key enum</h3>
+        <ul class="pill-list">
+          <li>KEY_NONE</li><li>KEY_UP</li><li>KEY_DOWN</li><li>KEY_LEFT</li><li>KEY_RIGHT</li>
+          <li>KEY_W</li><li>KEY_A</li><li>KEY_S</li><li>KEY_D</li><li>KEY_SPACE</li>
+          <li>KEY_ENTER</li><li>KEY_ESC</li><li>KEY_F</li><li>KEY_R</li><li>KEY_Q</li>
+          <li>KEY_E</li><li>KEY_Z</li><li>KEY_X</li><li>KEY_C</li><li>KEY_TAB</li>
+          <li>KEY_BACKSPACE</li><li>KEY_0 … KEY_9</li>
+        </ul>
+
+        <h3>MouseBtn enum</h3>
+        <ul class="pill-list"><li>BTN_LEFT</li><li>BTN_MIDDLE</li><li>BTN_RIGHT</li></ul>
+
+        <pre data-lang="eris"><code>win_open(800, 600, "My Game");
+time_init();
+time_set_fps(60);
+input_init();
+
+lp (win_is_open()) {
+    time_frame_begin();
+    time_tick();
+    f dt = time_delta();
+
+    input_update();
+    lp (win_poll()) {
+        input_on_event();
+        chk (win_ev_kind() eq EvKind.EV_QUIT)    { win_close(); }
+        chk (win_ev_kind() eq EvKind.EV_KEYDOWN)  {
+            chk (win_ev_key() eq Key.KEY_F)  { toggle_fullscreen(); }
+            chk (win_ev_key() eq Key.KEY_ESC){ win_close(); }
+        }
+    }
+
+    draw_clear(COL_BLACK);
+    update_game(dt);
+    draw_game();
+    win_present();
+    time_frame_end();
+}</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="colour"></a>
+        <h2>Colour</h2>
+        <p>Colours are <code>u</code> (<code>uint32_t</code>) values packed as <code>0x00RRGGBB</code>. Alpha is unused.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>color_rgb(r, g, b)</code></td><td><code>u</code></td><td>Pack from 0–255 components</td></tr>
+            <tr><td><code>color_r(col)</code></td><td><code>i</code></td><td>Extract red channel [0, 255]</td></tr>
+            <tr><td><code>color_g(col)</code></td><td><code>i</code></td><td>Extract green channel [0, 255]</td></tr>
+            <tr><td><code>color_b(col)</code></td><td><code>i</code></td><td>Extract blue channel [0, 255]</td></tr>
+            <tr><td><code>color_lerp(a, b, t)</code></td><td><code>u</code></td><td>Per-channel linear interpolation</td></tr>
+            <tr><td><code>color_darken(col, t)</code></td><td><code>u</code></td><td>Scale brightness by (1 − t); t in [0, 1]</td></tr>
+            <tr><td><code>color_lighten(col, t)</code></td><td><code>u</code></td><td>Blend toward white by t; t in [0, 1]</td></tr>
+            <tr><td><code>color_invert(col)</code></td><td><code>u</code></td><td>Invert all three channels</td></tr>
+            <tr><td><code>color_gray(lum)</code></td><td><code>u</code></td><td>Greyscale from luminance integer [0, 255]</td></tr>
+            <tr><td><code>color_hsv(h, s, v)</code></td><td><code>u</code></td><td>From hue [0, 360], saturation [0, 1], value [0, 1]</td></tr>
+            <tr><td><code>color_hue_shift(col, deg)</code></td><td><code>u</code></td><td>Rotate hue by degrees</td></tr>
+            <tr><td><code>color_saturate(col, amt)</code></td><td><code>u</code></td><td>Add to saturation — negative values desaturate</td></tr>
+            <tr><td><code>color_brighten(col, amt)</code></td><td><code>u</code></td><td>Add to value — negative values darken</td></tr>
+          </tbody>
+        </table></div>
+
+        <h3>Built-in constants</h3>
+        <ul class="pill-list">
+          <li>COL_BLACK</li><li>COL_WHITE</li><li>COL_RED</li><li>COL_GREEN</li><li>COL_BLUE</li>
+          <li>COL_YELLOW</li><li>COL_CYAN</li><li>COL_MAGENTA</li><li>COL_ORANGE</li><li>COL_PURPLE</li>
+          <li>COL_PINK</li><li>COL_GRAY</li><li>COL_DKGRAY</li><li>COL_LTGRAY</li><li>COL_DKRED</li>
+          <li>COL_DKGREEN</li><li>COL_DKBLUE</li><li>COL_SKY</li><li>COL_TEAL</li><li>COL_BROWN</li>
+          <li>COL_CREAM</li>
+        </ul>
+
+        <pre data-lang="eris"><code>// Build a colour from components
+u sky = color_rgb(100, 149, 237);   // cornflower blue
+
+// Flash red on damage
+f flash = cast(f) clamp(damage_timer / 0.3, 0.0, 1.0);
+u player_col = color_lerp(COL_WHITE, COL_RED, flash);
+
+// HP bar: green → yellow → red depending on health fraction
+f hp_frac = cast(f) hp / cast(f) max_hp;
+u bar_col;
+chk (hp_frac gt 0.5) { bar_col = color_lerp(COL_YELLOW, COL_GREEN,  (hp_frac - 0.5) * 2.0); }
+el                   { bar_col = color_lerp(COL_RED,    COL_YELLOW, hp_frac * 2.0); }
+draw_rect_fill(10, 10, cast(i)(hp_frac * 200.0), 14, bar_col);
+
+// Cycle through hues over time
+u rainbow = color_hsv(cast(f) fmod_manual(time_sec() * 60.0, 360.0), 1.0, 1.0);
+
+// Darken distant tiles for depth
+flp (i row = 0; row lt MAP_ROWS; row++) {
+    f depth = cast(f) row / MAP_ROWS;
+    u tile_col = color_darken(base_col, depth * 0.6);
+    draw_rect_fill(0, row * TILE_H, win_width(), TILE_H, tile_col);
+}</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="draw"></a>
+        <h2>Draw</h2>
+        <p>Software rasteriser writing directly to the window framebuffer.
+        All coordinates are in screen pixels. (0, 0) is top-left.</p>
+
+        <p><strong>Core:</strong> <code>draw_clear(col)</code> — fill entire framebuffer.
+        <code>draw_pixel(x, y, col)</code> — write a single pixel.</p>
+
+        <h3>Lines</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>draw_hline(x0, x1, y, col)</code></td><td>Optimised horizontal span</td></tr>
+            <tr><td><code>draw_vline(x, y0, y1, col)</code></td><td>Optimised vertical span</td></tr>
+            <tr><td><code>draw_line(x0, y0, x1, y1, col)</code></td><td>Bresenham line</td></tr>
+            <tr><td><code>draw_line_thick(x0, y0, x1, y1, w, col)</code></td><td>Line with pixel width w</td></tr>
+          </tbody>
+        </table></div>
+
+        <h3>Rectangles</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>draw_rect(x, y, w, h, col)</code></td><td>1-pixel outline</td></tr>
+            <tr><td><code>draw_rect_fill(x, y, w, h, col)</code></td><td>Solid filled rectangle</td></tr>
+            <tr><td><code>draw_rect_thick(x, y, w, h, t, col)</code></td><td>Outline with pixel thickness t</td></tr>
+            <tr><td><code>draw_rect_round(x, y, w, h, r, col)</code></td><td>Rounded-corner outline</td></tr>
+            <tr><td><code>draw_rect_round_fill(x, y, w, h, r, col)</code></td><td>Rounded-corner filled</td></tr>
+            <tr><td><code>draw_rect_grad_h(x, y, w, h, a, b)</code></td><td>Horizontal gradient from colour a to b</td></tr>
+            <tr><td><code>draw_rect_grad_v(x, y, w, h, a, b)</code></td><td>Vertical gradient from colour a to b</td></tr>
+          </tbody>
+        </table></div>
+
+        <h3>Circles, Ellipses, Arcs</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>draw_circle(cx, cy, r, col)</code></td><td>Circle outline</td></tr>
+            <tr><td><code>draw_circle_fill(cx, cy, r, col)</code></td><td>Filled circle</td></tr>
+            <tr><td><code>draw_ellipse(cx, cy, rx, ry, col)</code></td><td>Ellipse outline</td></tr>
+            <tr><td><code>draw_ellipse_fill(cx, cy, rx, ry, col)</code></td><td>Filled ellipse</td></tr>
+            <tr><td><code>draw_arc(cx, cy, r, a0, a1, steps, col)</code></td><td>Arc between angles a0 and a1 (radians)</td></tr>
+            <tr><td><code>draw_arc_fill(cx, cy, r, a0, a1, steps, col)</code></td><td>Filled wedge / pie slice</td></tr>
+            <tr><td><code>draw_ring(cx, cy, r_outer, r_inner, col)</code></td><td>Filled annulus (donut)</td></tr>
+          </tbody>
+        </table></div>
+
+        <h3>Triangles and Polygons</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>draw_tri(x0,y0, x1,y1, x2,y2, col)</code></td><td>Triangle outline</td></tr>
+            <tr><td><code>draw_tri_fill(x0,y0, x1,y1, x2,y2, col)</code></td><td>Filled triangle</td></tr>
+            <tr><td><code>draw_poly(xs[], ys[], col)</code></td><td>Convex polygon outline from coordinate arrays</td></tr>
+            <tr><td><code>draw_poly_fill(xs[], ys[], col)</code></td><td>Filled convex polygon</td></tr>
+          </tbody>
+        </table></div>
+
+        <h3>Pixel Blitting</h3>
+        <pre data-lang="eris"><code>// Blit a region from a pixel buffer
+draw_blit(px[], pw, src_x, src_y, src_w, src_h, dst_x, dst_y)
+// Same but treats 'key' colour as transparent
+draw_blit_key(px[], pw, src_x, src_y, src_w, src_h, dst_x, dst_y, key)</code></pre>
+        <p><code>px[]</code> is a <code>u[]</code>. <code>pw</code> is the full pixel-width of the source buffer. <code>key</code> is the colour treated as transparent.</p>
+
+        <h3>Sprite Blitting</h3>
+        <pre data-lang="eris"><code>draw_sprite(px[], pw, frame_x, frame_y, frame_w, frame_h,
+            dst_x, dst_y, scale, flip_h, flip_v)
+draw_sprite_key(px[], pw, frame_x, frame_y, frame_w, frame_h,
+                dst_x, dst_y, scale, flip_h, flip_v, key)</code></pre>
+        <p><code>scale</code> is an integer pixel multiplier — 1 = native, 2 = 2× size.
+        <code>flip_h</code> and <code>flip_v</code> are <code>b</code>.</p>
+
+        <pre data-lang="eris"><code>// Draw a gradient sky background
+draw_rect_grad_v(0, 0, 800, 300, COL_SKY, COL_DKBLUE);
+
+// Thick health bar border
+draw_rect_thick(10, 10, 200, 18, 2, COL_WHITE);
+draw_rect_fill(12, 12, cast(i)(196.0 * hp_frac), 14, COL_GREEN);
+
+// Rotating pointer (clock hand style)
+f hand_ang = time_sec() * cast(f) pi() / 30.0;   // 1 rpm
+i hx = 400 + cast(i)(cos(hand_ang) * 80.0);
+i hy = 300 + cast(i)(sin(hand_ang) * 80.0);
+draw_line_thick(400, 300, hx, hy, 3, COL_WHITE);
+
+// Draw a wedge showing a cooldown
+f cd_frac = cast(f) cooldown_elapsed / cooldown_total;
+draw_arc_fill(700, 500, 20, cast(f)-pi()/2.0,
+              cast(f)(-pi()/2.0 + cd_frac * tau()), 32, COL_CYAN);
+
+// Sprite from a sheet  -  frame 3 of a 16×16 walk cycle
+draw_sprite_key(sheet_pixels, sheet_w, 3*16, 0, 16, 16,
+                cast(i)px - 8, cast(i)py - 8, 2, facing_left, false, 0x000000);</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="font"></a>
+        <h2>Font</h2>
+        <p>A built-in 5×7 bitmap font covers the full printable ASCII range.
+        Loading a custom font replaces it globally for all subsequent text calls.</p>
+
+        <h3>Drawing text</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>draw_text(x, y, str, scale, col)</code></td><td><code>i</code></td><td>Draw a string; returns X position after the last character</td></tr>
+            <tr><td><code>draw_char(x, y, ascii, scale, col)</code></td><td><code>i</code></td><td>Draw a single character by ASCII code</td></tr>
+            <tr><td><code>draw_int(x, y, n, scale, col)</code></td><td><code>v</code></td><td>Draw an integer directly</td></tr>
+            <tr><td><code>draw_float(x, y, f, decimals, scale, col)</code></td><td><code>v</code></td><td>Draw a float with given decimal places</td></tr>
+            <tr><td><code>draw_label_int(x, y, label, n, scale, col)</code></td><td><code>v</code></td><td>Draw a label string followed by an integer</td></tr>
+          </tbody>
+        </table></div>
+
+        <h3>Loading custom fonts</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>font_load_bmp(path, glyph_w, glyph_h)</code></td><td><code>b</code></td><td>Load a 24-bit BMP glyph sheet — cross-platform</td></tr>
+            <tr><td><code>font_load_ttf(path, size)</code></td><td><code>b</code></td><td>Load a TTF via FreeType — Linux only; always false on Windows</td></tr>
+            <tr><td><code>font_unload()</code></td><td><code>v</code></td><td>Revert to the built-in bitmap font</td></tr>
+            <tr><td><code>font_is_loaded()</code></td><td><code>b</code></td><td>True if a custom font is currently active</td></tr>
+          </tbody>
+        </table></div>
+
+        <h3>Metrics</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>font_char_w(scale)</code></td><td><code>i</code></td><td>Width of one character at the given scale</td></tr>
+            <tr><td><code>font_char_h(scale)</code></td><td><code>i</code></td><td>Height of one character at the given scale</td></tr>
+            <tr><td><code>font_ascender(scale)</code></td><td><code>i</code></td><td>Distance from baseline to top of glyphs (TTF only)</td></tr>
+          </tbody>
+        </table></div>
+
+        <div class="callout warn">
+          <div class="callout-title">TTF baseline positioning</div>
+          <p>When a TTF font is active, the <code>y</code> passed to all text functions is the <strong>text baseline</strong>, not the top of the glyphs.
+          To align text by its top edge, add <code>font_ascender(scale)</code> to your target y.</p>
+        </div>
+
+        <pre data-lang="eris"><code>// Basic HUD  -  score, lives, time
+draw_label_int(10, 10, "SCORE:", score, 2, COL_WHITE);
+draw_label_int(10, 30, "LIVES:", lives, 2, COL_CYAN);
+draw_float(10, 50, time_remaining, 1, 2, COL_YELLOW);
+
+// Right-align text using char width
+s label = "HI:";
+i lw    = len(label) * font_char_w(2);
+draw_text(win_width() - lw - 10, 10, label, 2, COL_LTGRAY);
+draw_int(win_width() - 60, 10, hi_score, 2, COL_WHITE);
+
+// Centred title
+s title_str = "GAME OVER";
+i tw = len(title_str) * font_char_w(3);
+draw_text((win_width() - tw) / 2, 200, title_str, 3, COL_RED);
+
+// Load a TTF for menus (Linux only  -  fallback stays on built-in)
+chk (font_load_ttf("assets/font.ttf", 18)) {
+    // y must be baseline when TTF is active
+    i base_y = 100 + font_ascender(2);
+    draw_text(50, base_y, "Press ENTER to continue", 2, COL_WHITE);
+}</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="input"></a>
+        <h2>Input</h2>
+        <p>Translates raw window events into per-frame state.
+        Call <code>input_update()</code> once before the event poll loop every frame,
+        and <code>input_on_event()</code> once inside the loop for each dequeued event.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>input_init()</code></td><td><code>v</code></td><td>Clear all state — call once at startup</td></tr>
+            <tr><td><code>input_update()</code></td><td><code>v</code></td><td>Advance frame — call before the poll loop</td></tr>
+            <tr><td><code>input_on_event()</code></td><td><code>v</code></td><td>Feed the current event — call inside the poll loop</td></tr>
+            <tr><td><code>input_held(key)</code></td><td><code>b</code></td><td>True every frame the key is held down</td></tr>
+            <tr><td><code>input_pressed(key)</code></td><td><code>b</code></td><td>True only on the first frame the key goes down</td></tr>
+            <tr><td><code>input_released(key)</code></td><td><code>b</code></td><td>True only on the frame the key comes back up</td></tr>
+            <tr><td><code>input_any_held(lo, hi)</code></td><td><code>b</code></td><td>True if any key with code in [lo, hi] is held</td></tr>
+            <tr><td><code>input_mouse_x()</code></td><td><code>i</code></td><td>Current mouse cursor X in screen pixels</td></tr>
+            <tr><td><code>input_mouse_y()</code></td><td><code>i</code></td><td>Current mouse cursor Y in screen pixels</td></tr>
+            <tr><td><code>input_mouse_held(btn)</code></td><td><code>b</code></td><td>Mouse button held this frame</td></tr>
+            <tr><td><code>input_mouse_pressed(btn)</code></td><td><code>b</code></td><td>Mouse button went down this frame</td></tr>
+            <tr><td><code>input_mouse_released(btn)</code></td><td><code>b</code></td><td>Mouse button came up this frame</td></tr>
+            <tr><td><code>input_axis_h()</code></td><td><code>i</code></td><td>Horizontal axis: A/LEFT = −1, D/RIGHT = +1, neither = 0</td></tr>
+            <tr><td><code>input_axis_v()</code></td><td><code>i</code></td><td>Vertical axis: W/UP = −1, S/DOWN = +1, neither = 0</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>input_init();
+
+lp (win_is_open()) {
+    f dt = time_delta();
+    input_update();
+    lp (win_poll()) {
+        input_on_event();
+        chk (win_ev_kind() eq EvKind.EV_QUIT) { win_close(); }
+    }
+
+    // Held  -  smooth movement
+    px += cast(f) input_axis_h() * 200.0 * dt;
+    py += cast(f) input_axis_v() * 200.0 * dt;
+
+    // Pressed  -  single-frame action
+    chk (input_pressed(Key.KEY_SPACE)) { jump(); sfx_jump(); }
+    chk (input_pressed(Key.KEY_R))     { reload_weapon(); }
+    chk (input_released(Key.KEY_SPACE)){ end_charge(); }
+
+    // Mouse aiming
+    i mx = input_mouse_x();
+    i my = input_mouse_y();
+    aim_angle = cast(f) atan2(my - py, mx - px);
+    chk (input_mouse_pressed(MouseBtn.BTN_LEFT))  { fire(); }
+    chk (input_mouse_pressed(MouseBtn.BTN_RIGHT)) { alt_fire(); }
+
+    // Any number key [KEY_0 .. KEY_9] selects weapon slot
+    chk (input_any_held(Key.KEY_0, Key.KEY_9)) {
+        // more specific check
+    }
+}</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="audio"></a>
+        <h2>Audio</h2>
+        <p>Procedural synthesis engine. Up to 8 voices play simultaneously.
+        On Linux, audio is routed through <code>ffplay</code>; on Windows it uses <code>waveOut</code> directly.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>audio_init()</code></td><td>Initialise the audio engine — call once at startup</td></tr>
+            <tr><td><code>audio_play(freq, ms, vol, wave)</code></td><td>Play a tone at <code>freq</code> Hz for <code>ms</code> milliseconds at volume [0, 1]</td></tr>
+            <tr><td><code>audio_sweep(freq_start, freq_end, ms, vol, wave)</code></td><td>Linear frequency sweep from start to end</td></tr>
+            <tr><td><code>audio_adsr(freq, ms, vol, wave, atk, dec, sus, rel)</code></td><td>ADSR envelope — atk/dec/sus/rel are fractions of total duration</td></tr>
+            <tr><td><code>audio_stop_all()</code></td><td>Stop all currently playing voices immediately</td></tr>
+            <tr><td><code>audio_ok()</code></td><td>Returns <code>b</code> — false on Linux if <code>ffplay</code> is not on PATH</td></tr>
+          </tbody>
+        </table></div>
+
+        <p><strong>Wave enum:</strong></p>
+        <ul class="pill-list">
+          <li>Wave.SINE</li><li>Wave.SQUARE</li><li>Wave.SAW</li><li>Wave.TRI</li><li>Wave.NOISE</li>
+        </ul>
+
+        <h3>Preset sound effects</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>sfx_shoot()</code></td><td>Short mid-pitch blip</td></tr>
+            <tr><td><code>sfx_explode()</code></td><td>Low rumble burst</td></tr>
+            <tr><td><code>sfx_hit()</code></td><td>Impact thud</td></tr>
+            <tr><td><code>sfx_pickup()</code></td><td>Short rising chime</td></tr>
+            <tr><td><code>sfx_powerup()</code></td><td>Rising arpeggio</td></tr>
+            <tr><td><code>sfx_death()</code></td><td>Descending tone</td></tr>
+            <tr><td><code>sfx_coin()</code></td><td>High ping</td></tr>
+            <tr><td><code>sfx_jump()</code></td><td>Short upward sweep</td></tr>
+            <tr><td><code>sfx_land()</code></td><td>Low thud</td></tr>
+            <tr><td><code>sfx_select()</code></td><td>UI confirm beep</td></tr>
+            <tr><td><code>sfx_cancel()</code></td><td>UI cancel tone</td></tr>
+            <tr><td><code>sfx_alert()</code></td><td>Warning pulse</td></tr>
+          </tbody>
+        </table></div>
+
+        <pre data-lang="eris"><code>audio_init();
+
+// Simple one-shot tones
+audio_play(440.0, 200, 0.7, Wave.SINE);             // A4 for 200 ms
+audio_play(880.0, 100, 0.5, Wave.SQUARE);           // A5 square, softer
+
+// Laser zap  -  falling frequency sweep
+audio_sweep(1200.0, 200.0, 150, 0.8, Wave.SAW);
+
+// Piano-like note with ADSR envelope
+audio_adsr(261.63, 800, 0.9, Wave.SINE,
+           0.01,   // attack  1% = 8 ms
+           0.10,   // decay  10% = 80 ms
+           0.70,   // sustain level 70%
+           0.19);  // release 19% = 152 ms
+
+// Synthesise a simple coin-collect melody
+fn v play_pickup_melody() {
+    audio_play(523.0, 80, 0.6, Wave.SINE);  // C5
+    audio_play(659.0, 80, 0.6, Wave.SINE);  // E5  -  note: will overlap
+    audio_play(784.0, 150, 0.6, Wave.SINE); // G5
+}
+
+// Use presets for common game events
+chk (player_landed)  { sfx_land();   }
+chk (coin_collected) { sfx_coin();   }
+chk (player_died)    { sfx_death();  audio_stop_all(); }
+chk (level_up)       { sfx_powerup();}
+
+// Check audio availability before relying on it
+chk (not audio_ok()) { out "WARNING: audio not available (install ffplay)"; }</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="noise"></a>
+        <h2>Noise</h2>
+        <p>Seeded value noise and Perlin noise in 1D, 2D, and 3D, plus fractal Brownian motion (fBm) layers.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>noise_seed(n)</code></td><td><code>v</code></td><td>Seed the permutation table — call once</td></tr>
+            <tr><td><code>pnoise1(x)</code></td><td><code>f</code></td><td>1D Perlin noise in [−1, 1]</td></tr>
+            <tr><td><code>vnoise1(x)</code></td><td><code>f</code></td><td>1D value noise in [0, 1]</td></tr>
+            <tr><td><code>pnoise2(x, y)</code></td><td><code>f</code></td><td>2D Perlin noise in [−1, 1]</td></tr>
+            <tr><td><code>vnoise2(x, y)</code></td><td><code>f</code></td><td>2D value noise in [0, 1]</td></tr>
+            <tr><td><code>fnoise2(x, y, oct, lac, gain)</code></td><td><code>f</code></td><td>2D fractal Brownian motion</td></tr>
+            <tr><td><code>pnoise3(x, y, z)</code></td><td><code>f</code></td><td>3D Perlin noise in [−1, 1]</td></tr>
+            <tr><td><code>vnoise3(x, y, z)</code></td><td><code>f</code></td><td>3D value noise in [0, 1]</td></tr>
+            <tr><td><code>fnoise3(x, y, z, oct, lac, gain)</code></td><td><code>f</code></td><td>3D fractal Brownian motion</td></tr>
+          </tbody>
+        </table></div>
+        <p><code>oct</code> — octave count (2–8 typical).
+        <code>lac</code> — lacunarity, frequency multiplier per octave (2.0 typical).
+        <code>gain</code> — amplitude multiplier per octave (0.5 typical).</p>
+        <pre data-lang="eris"><code>noise_seed(12345);
+
+// Animate a wavy ground line using 1D Perlin noise
+flp (i x = 0; x lt win_width(); x++) {
+    f nx    = x * 0.008;
+    f wave  = cast(f) pnoise1(nx + time_sec() * 0.3);
+    i ground_y = 400 + cast(i)(wave * 40.0);
+    draw_vline(x, ground_y, win_height(), COL_DKGREEN);
+}
+
+// Generate a cloud texture using 2D fBm
+flp (i y = 0; y lt 200; y++) {
+    flp (i x = 0; x lt 400; x++) {
+        f nv = fnoise2(x * 0.012, y * 0.012, 5, 2.0, 0.5);
+        i lum = cast(i)(nv * 255.0);
+        win_set_pixel(x, y, color_gray(lum));
+    }
+}
+
+// Animate 3D noise slice for a lava lamp effect
+f t = time_sec() * 0.15;
+flp (i y = 0; y lt 300; y++) {
+    flp (i x = 0; x lt 300; x++) {
+        f nv  = pnoise3(x * 0.02, y * 0.02, t);
+        f hot = cast(f) clamp(nv * 2.0 + 0.5, 0.0, 1.0);
+        u lava_col = color_lerp(COL_DKRED, COL_YELLOW, hot);
+        win_set_pixel(x, y, lava_col);
+    }
+}</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="tween"></a>
+        <h2>Tween</h2>
+        <p>A 16-slot tween pool for animating values over time. Each slot interpolates a scalar from one value to another using a chosen easing function.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>tween_init()</code></td><td><code>v</code></td><td>Initialise the pool — call once at startup</td></tr>
+            <tr><td><code>tween_update(dt)</code></td><td><code>v</code></td><td>Advance all active tweens — call once per frame</td></tr>
+            <tr><td><code>tween_start(from, to, dur, ease_id)</code></td><td><code>i</code></td><td>Start a new tween; returns slot [0–15] or −1 if all busy</td></tr>
+            <tr><td><code>tween_val(slot)</code></td><td><code>f</code></td><td>Current interpolated value for the slot</td></tr>
+            <tr><td><code>tween_done(slot)</code></td><td><code>b</code></td><td>True when the tween has finished</td></tr>
+            <tr><td><code>tween_stop(slot)</code></td><td><code>v</code></td><td>Cancel a tween before it finishes</td></tr>
+          </tbody>
+        </table></div>
+
+        <h3>Ease ID constants</h3>
+        <pre data-lang="eris"><code>TW_LINEAR
+TW_QUAD_IN    TW_QUAD_OUT    TW_QUAD_IO
+TW_CUBIC_IN   TW_CUBIC_OUT   TW_CUBIC_IO
+TW_SINE_IN    TW_SINE_OUT    TW_SINE_IO
+TW_EXPO_IN    TW_EXPO_OUT    TW_EXPO_IO
+TW_BACK_IN    TW_BACK_OUT    TW_BACK_IO
+TW_BOUNCE_IN  TW_BOUNCE_OUT  TW_BOUNCE_IO
+TW_ELASTIC_IN TW_ELASTIC_OUT TW_ELASTIC_IO</code></pre>
+
+        <h3>Standalone easing functions</h3>
+        <p>All take <code>f t</code> in [0, 1] and return an eased <code>f</code> in [0, 1]. Use these when you want to apply easing manually without the slot system.</p>
+        <ul class="pill-list">
+          <li>ease_linear</li>
+          <li>ease_quad_in</li><li>ease_quad_out</li><li>ease_quad_inout</li>
+          <li>ease_cubic_in</li><li>ease_cubic_out</li><li>ease_cubic_inout</li>
+          <li>ease_sine_in</li><li>ease_sine_out</li><li>ease_sine_inout</li>
+          <li>ease_expo_in</li><li>ease_expo_out</li><li>ease_expo_inout</li>
+          <li>ease_back_in</li><li>ease_back_out</li><li>ease_back_inout</li>
+          <li>ease_bounce_in</li><li>ease_bounce_out</li><li>ease_bounce_inout</li>
+          <li>ease_elastic_in</li><li>ease_elastic_out</li><li>ease_elastic_inout</li>
+        </ul>
+
+        <pre data-lang="eris"><code>tween_init();
+
+// Slide a menu panel in from off-screen on startup
+i slide_slot = tween_start(-200.0, 0.0, 0.4, TW_BACK_OUT);
+
+// Animate a score pop  -  scale up then back to normal
+i pop_slot = -1;
+fn v trigger_score_pop() {
+    pop_slot = tween_start(1.0, 2.5, 0.15, TW_QUAD_OUT);
+}
+
+lp (win_is_open()) {
+    f dt = time_delta();
+    tween_update(dt);
+
+    // Panel slide
+    i panel_x = cast(i) tween_val(slide_slot);
+    draw_rect_fill(panel_x, 100, 200, 400, COL_DKGRAY);
+
+    // Score scale pop
+    f score_scale = tween_val(pop_slot);
+    // draw score text at scale...
+
+    // Trigger new score pop when points earned
+    chk (points_earned gt 0) { trigger_score_pop(); }
+
+    // Standalone ease  -  no slot needed  -  manual fade
+    f t      = clamp(fade_elapsed / fade_dur, 0.0, 1.0);
+    f alpha  = ease_cubic_out(t);
+    u overlay = color_gray(cast(i)(alpha * 180.0));
+    draw_rect_fill(0, 0, 800, 600, overlay);
+}</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="tilemap"></a>
+        <h2>Tilemap</h2>
+        <p>Fixed tile grid with a floating-point scroll camera.
+        Max 256×256 tiles, 64 tile type IDs (0–63).
+        Tile ID 0 with colour 0 is transparent and skipped during rendering.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>tilemap_init(cols, rows, tile_w, tile_h)</code></td><td><code>v</code></td><td>Create the tilemap — all cells initialised to 0</td></tr>
+            <tr><td><code>tilemap_set(col, row, id)</code></td><td><code>v</code></td><td>Set the tile ID at a cell</td></tr>
+            <tr><td><code>tilemap_get(col, row)</code></td><td><code>i</code></td><td>Read the tile ID at a cell</td></tr>
+            <tr><td><code>tilemap_set_color(id, col)</code></td><td><code>v</code></td><td>Assign a colour to a tile type ID</td></tr>
+            <tr><td><code>tilemap_get_color(id)</code></td><td><code>u</code></td><td>Read the colour for a tile type ID</td></tr>
+            <tr><td><code>tilemap_cam(cx, cy)</code></td><td><code>v</code></td><td>Set camera scroll in world pixels</td></tr>
+            <tr><td><code>tilemap_cam_centre(wx, wy, sw, sh)</code></td><td><code>v</code></td><td>Centre camera on world point, given screen size</td></tr>
+            <tr><td><code>tilemap_draw()</code></td><td><code>v</code></td><td>Draw all tiles respecting the camera</td></tr>
+            <tr><td><code>tilemap_draw_bordered(t, col)</code></td><td><code>v</code></td><td>Draw tiles with a border of thickness t</td></tr>
+            <tr><td><code>tilemap_world_to_col(wx)</code></td><td><code>i</code></td><td>World X → tile column</td></tr>
+            <tr><td><code>tilemap_world_to_row(wy)</code></td><td><code>i</code></td><td>World Y → tile row</td></tr>
+            <tr><td><code>tilemap_tile_to_wx(col)</code></td><td><code>f</code></td><td>Tile column → world X (top-left of cell)</td></tr>
+            <tr><td><code>tilemap_tile_to_wy(row)</code></td><td><code>f</code></td><td>Tile row → world Y (top-left of cell)</td></tr>
+            <tr><td><code>tilemap_cols()</code></td><td><code>i</code></td><td>Total number of columns</td></tr>
+            <tr><td><code>tilemap_rows()</code></td><td><code>i</code></td><td>Total number of rows</td></tr>
+            <tr><td><code>tilemap_tile_w()</code></td><td><code>i</code></td><td>Tile width in pixels</td></tr>
+            <tr><td><code>tilemap_tile_h()</code></td><td><code>i</code></td><td>Tile height in pixels</td></tr>
+            <tr><td><code>tilemap_cam_x()</code></td><td><code>f</code></td><td>Current camera X</td></tr>
+            <tr><td><code>tilemap_cam_y()</code></td><td><code>f</code></td><td>Current camera Y</td></tr>
+            <tr><td><code>tilemap_set_dims(cols, rows)</code></td><td><code>v</code></td><td>Resize — existing data is preserved</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>// Setup
+tilemap_init(40, 30, 16, 16);   // 40×30 tiles, 16×16 px each
+tilemap_set_color(0, 0);                         // ID 0 = transparent
+tilemap_set_color(1, color_rgb(60, 120, 40));    // ID 1 = grass
+tilemap_set_color(2, color_rgb(180, 140, 80));   // ID 2 = sand
+tilemap_set_color(3, color_rgb(40, 70, 180));    // ID 3 = water
+
+// Fill ground row
+flp (i c = 0; c lt 40; c++) { tilemap_set(c, 20, 1); }
+
+// Per-frame
+tilemap_cam_centre(cast(ld)px, cast(ld)py, win_width(), win_height());
+draw_clear(COL_BLACK);
+tilemap_draw();
+
+// Tile under player
+i player_col = tilemap_world_to_col(cast(ld)px);
+i player_row = tilemap_world_to_row(cast(ld)py);
+i tile_id    = tilemap_get(player_col, player_row);
+chk (tile_id eq 3) { in_water = true; }</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="ctilemap"></a>
+        <h2>Custom Tilemap</h2>
+        <p>A programmable tilemap where each cell stores four fields: <strong>type</strong>, <strong>variant</strong>, <strong>flags</strong>, and <strong>data</strong>.
+        You are responsible for rendering each visible cell inside a draw iterator.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>ctilemap_init(cols, rows, tw, th)</code></td><td><code>v</code></td><td>Create the custom tilemap</td></tr>
+            <tr><td><code>ctilemap_set(col, row, type, variant, flags, data)</code></td><td><code>v</code></td><td>Write all four fields of a cell</td></tr>
+            <tr><td><code>ctilemap_get_type(col, row)</code></td><td><code>i</code></td><td>Read tile type</td></tr>
+            <tr><td><code>ctilemap_get_variant(col, row)</code></td><td><code>i</code></td><td>Read tile variant (e.g. sprite frame index)</td></tr>
+            <tr><td><code>ctilemap_get_flags(col, row)</code></td><td><code>i</code></td><td>Read flags bitmask</td></tr>
+            <tr><td><code>ctilemap_get_data(col, row)</code></td><td><code>i</code></td><td>Read arbitrary data field</td></tr>
+            <tr><td><code>ctilemap_set_type(col, row, val)</code></td><td><code>v</code></td><td>Write tile type only</td></tr>
+            <tr><td><code>ctilemap_set_variant(col, row, val)</code></td><td><code>v</code></td><td>Write tile variant only</td></tr>
+            <tr><td><code>ctilemap_set_flags(col, row, val)</code></td><td><code>v</code></td><td>Write flags only</td></tr>
+            <tr><td><code>ctilemap_set_data(col, row, val)</code></td><td><code>v</code></td><td>Write data field only</td></tr>
+            <tr><td><code>ctilemap_fill_rect(c1,r1,c2,r2,tp,var,flg,dat)</code></td><td><code>v</code></td><td>Fill a rectangular region</td></tr>
+            <tr><td><code>ctilemap_fill_circle(cx,cy,r,tp,var,flg,dat)</code></td><td><code>v</code></td><td>Fill a circular region</td></tr>
+            <tr><td><code>ctilemap_has_flag(col, row, bit)</code></td><td><code>b</code></td><td>True if the given flag bit is set</td></tr>
+            <tr><td><code>ctilemap_set_flag(col, row, bit)</code></td><td><code>v</code></td><td>Set a flag bit</td></tr>
+            <tr><td><code>ctilemap_clear_flag(col, row, bit)</code></td><td><code>v</code></td><td>Clear a flag bit</td></tr>
+            <tr><td><code>ctilemap_toggle_flag(col, row, bit)</code></td><td><code>v</code></td><td>Toggle a flag bit</td></tr>
+            <tr><td><code>ctilemap_cam(cx, cy)</code></td><td><code>v</code></td><td>Set camera scroll</td></tr>
+            <tr><td><code>ctilemap_cam_centre(wx, wy, sw, sh)</code></td><td><code>v</code></td><td>Centre camera on world point</td></tr>
+            <tr><td><code>ctilemap_iter_begin(sw, sh)</code></td><td><code>v</code></td><td>Start the culled draw iterator for the given screen size</td></tr>
+            <tr><td><code>ctilemap_iter_next()</code></td><td><code>b</code></td><td>Advance to next visible tile; returns false when done</td></tr>
+            <tr><td><code>ctilemap_cur_sx()</code></td><td><code>i</code></td><td>Screen X of the current tile</td></tr>
+            <tr><td><code>ctilemap_cur_sy()</code></td><td><code>i</code></td><td>Screen Y of the current tile</td></tr>
+            <tr><td><code>ctilemap_cur_col()</code></td><td><code>i</code></td><td>Column index of the current tile</td></tr>
+            <tr><td><code>ctilemap_cur_row()</code></td><td><code>i</code></td><td>Row index of the current tile</td></tr>
+            <tr><td><code>ctilemap_cur_type()</code></td><td><code>i</code></td><td>Type of the current tile</td></tr>
+            <tr><td><code>ctilemap_cur_variant()</code></td><td><code>i</code></td><td>Variant of the current tile</td></tr>
+            <tr><td><code>ctilemap_cur_flags()</code></td><td><code>i</code></td><td>Flags of the current tile</td></tr>
+            <tr><td><code>ctilemap_cur_data()</code></td><td><code>i</code></td><td>Data field of the current tile</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>ctilemap_init(32, 24, 16, 16);
+
+// Flag constants
+const i FLAG_SOLID  = 1;
+const i FLAG_HAZARD = 2;
+
+// Fill ground
+ctilemap_fill_rect(0, 15, 31, 23, 1, 0, FLAG_SOLID, 0);
+
+// Place a lava pool
+ctilemap_fill_circle(16, 18, 3, 2, 0, FLAG_HAZARD, 0);
+
+// Per-frame camera and draw
+ctilemap_cam_centre(cast(ld)px, cast(ld)py, win_width(), win_height());
+ctilemap_iter_begin(win_width(), win_height());
+lp (ctilemap_iter_next()) {
+    i sx  = ctilemap_cur_sx();
+    i sy  = ctilemap_cur_sy();
+    i tw2 = ctilemap_tile_w();
+    i th2 = ctilemap_tile_h();
+    i tp  = ctilemap_cur_type();
+    i var = ctilemap_cur_variant();
+
+    match (tp) {
+        case 1 { draw_rect_fill(sx, sy, tw2, th2, COL_DKGREEN); }
+        case 2 { draw_rect_fill(sx, sy, tw2, th2, color_hsv(15.0, 1.0, 0.8)); }
+    }
+
+    // Draw sprite frame from a sheet using the variant field
+    // draw_sprite(sheet, sheet_w, var*tw2, 0, tw2, th2, sx, sy, 1, false, false);
+}
+
+// Physics flag check
+i pcol = ctilemap_world_to_col(cast(ld)px);
+i prow = ctilemap_world_to_row(cast(ld)py);
+chk (ctilemap_has_flag(pcol, prow, FLAG_HAZARD)) { take_damage(1); }</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="procgen"></a>
+        <h2>Procedural Generation</h2>
+        <p>Both generators operate on the active tilemap created with <code>tilemap_init</code>.</p>
+
+        <h3>Terrain Generator</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>tilegen_heightmap(cols, rows, scale, oct, lac, gain, ox, oy)</code></td><td>Fill tilemap cells with height values from layered noise. <code>ox</code>/<code>oy</code> are world offsets for seamless chunking.</td></tr>
+            <tr><td><code>tilegen_height_at(col, row)</code></td><td>Read the raw height [0, 1] at a cell after generation</td></tr>
+            <tr><td><code>tilegen_apply(thresh[], ids[])</code></td><td>Map height ranges to tile IDs using parallel threshold and ID arrays</td></tr>
+            <tr><td><code>tilegen_smooth_majority(passes)</code></td><td>Cellular automaton: each cell takes the majority type of its 8 neighbours</td></tr>
+            <tr><td><code>tilegen_smooth_cellular(passes, birth, death, solid_id, empty_id)</code></td><td>Cave-mode smoothing: birth/death thresholds control cave density</td></tr>
+            <tr><td><code>tilegen_neighbor_flags(col, row, match_id)</code></td><td>Returns bitmask of which cardinal neighbours match the given ID: N=1, E=2, S=4, W=8</td></tr>
+            <tr><td><code>tilegen_neighbor_count(col, row, match_id)</code></td><td>Count of cardinal neighbours matching the given ID [0, 4]</td></tr>
+          </tbody>
+        </table></div>
+
+        <h3>Dungeon Generator</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>dungeon_init(cols, rows, floor_id, wall_id)</code></td><td>Fill tilemap with walls and prepare for room placement</td></tr>
+            <tr><td><code>dungeon_gen(max_rooms, min_sz, max_sz)</code></td><td>Place rooms using BSP; <code>max_rooms</code> is an upper limit</td></tr>
+            <tr><td><code>dungeon_connect()</code></td><td>Carve corridors connecting all rooms</td></tr>
+            <tr><td><code>dungeon_room_count()</code></td><td>Number of rooms placed</td></tr>
+            <tr><td><code>dungeon_room_x(k)</code></td><td>Column of room k</td></tr>
+            <tr><td><code>dungeon_room_y(k)</code></td><td>Row of room k</td></tr>
+            <tr><td><code>dungeon_room_w(k)</code></td><td>Width of room k in tiles</td></tr>
+            <tr><td><code>dungeon_room_h(k)</code></td><td>Height of room k in tiles</td></tr>
+            <tr><td><code>dungeon_start_col()</code></td><td>Column centre of the first room — use as spawn point</td></tr>
+            <tr><td><code>dungeon_start_row()</code></td><td>Row centre of the first room</td></tr>
+            <tr><td><code>dungeon_end_col()</code></td><td>Column centre of the last room — use as exit point</td></tr>
+            <tr><td><code>dungeon_end_row()</code></td><td>Row centre of the last room</td></tr>
+          </tbody>
+        </table></div>
+
+        <pre data-lang="eris"><code>// Terrain world map
+tilemap_init(80, 60, 8, 8);
+tilegen_heightmap(80, 60, 0.025, 6, 2.0, 0.5, 0.0, 0.0);
+
+f[] thresh;   i[] ids;
+arr_push(thresh, 0.30);  arr_push(ids, 3);  // deep water
+arr_push(thresh, 0.40);  arr_push(ids, 2);  // shallow water
+arr_push(thresh, 0.55);  arr_push(ids, 1);  // sand beach
+arr_push(thresh, 0.80);  arr_push(ids, 4);  // grass
+arr_push(thresh, 1.00);  arr_push(ids, 5);  // mountain
+tilegen_apply(thresh, ids);
+
+// Autotile: pick the right sprite frame based on neighbour pattern
+i nflags = tilegen_neighbor_flags(col, row, 4);   // which grass neighbours
+i frame  = nflags;   // use as a lookup into a 16-frame autotile sheet
+
+// Dungeon level
+tilemap_init(60, 45, 12, 12);
+dungeon_init(60, 45, 0, 1);   // floor=0, wall=1
+dungeon_gen(12, 4, 9);
+dungeon_connect();
+
+// Spawn player at start room, place exit at last room
+px = cast(f) (dungeon_start_col() * 12);
+py = cast(f) (dungeon_start_row() * 12);
+i exit_x = dungeon_end_col() * 12;
+i exit_y = dungeon_end_row() * 12;
+
+// Scatter enemies  -  one per room except the first
+flp (i k = 1; k lt dungeon_room_count(); k++) {
+    i ex = dungeon_room_x(k) + dungeon_room_w(k) / 2;
+    i ey = dungeon_room_y(k) + dungeon_room_h(k) / 2;
+    spawn_enemy(ex * 12, ey * 12);
+}</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="camera"></a>
+        <h2>Camera</h2>
+        <p>A 2D world camera independent of the tilemap camera. Position is the world-space centre of the screen; zoom scales around it.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>cam_init(sw, sh)</code></td><td><code>v</code></td><td>Initialise with screen dimensions</td></tr>
+            <tr><td><code>cam_set(wx, wy)</code></td><td><code>v</code></td><td>Teleport camera centre to world position</td></tr>
+            <tr><td><code>cam_move(dx, dy)</code></td><td><code>v</code></td><td>Pan by dx, dy</td></tr>
+            <tr><td><code>cam_zoom_set(z)</code></td><td><code>v</code></td><td>Set zoom level — 1.0 = native, 2.0 = 2× magnification</td></tr>
+            <tr><td><code>cam_zoom_by(factor)</code></td><td><code>v</code></td><td>Multiply current zoom by factor</td></tr>
+            <tr><td><code>cam_follow(tx, ty, speed, dt)</code></td><td><code>v</code></td><td>Move toward (tx, ty) at constant world speed; snaps when very close</td></tr>
+            <tr><td><code>cam_to_screen_x(wx)</code></td><td><code>i</code></td><td>World X → screen X</td></tr>
+            <tr><td><code>cam_to_screen_y(wy)</code></td><td><code>i</code></td><td>World Y → screen Y</td></tr>
+            <tr><td><code>cam_to_world_x(sx)</code></td><td><code>f</code></td><td>Screen X → world X</td></tr>
+            <tr><td><code>cam_to_world_y(sy)</code></td><td><code>f</code></td><td>Screen Y → world Y</td></tr>
+            <tr><td><code>cam_visible(wx, wy, r)</code></td><td><code>b</code></td><td>True if a circle at (wx, wy) with radius r is on screen</td></tr>
+            <tr><td><code>cam_x()</code></td><td><code>f</code></td><td>Current camera world X</td></tr>
+            <tr><td><code>cam_y()</code></td><td><code>f</code></td><td>Current camera world Y</td></tr>
+            <tr><td><code>cam_zoom()</code></td><td><code>f</code></td><td>Current zoom value</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>cam_init(800, 600);
+cam_set(400.0, 300.0);
+cam_zoom_set(1.0);
+
+lp (win_is_open()) {
+    f dt = time_delta();
+
+    // Smooth follow player
+    cam_follow(px, py, 250.0, dt);
+
+    // Scroll zoom with +/-
+    chk (input_pressed(Key.KEY_E)) { cam_zoom_by(1.2); }
+    chk (input_pressed(Key.KEY_Q)) { cam_zoom_by(1.0 / 1.2); }
+
+    // Convert world entities to screen coords for drawing
+    flp (i k = 0; k lt arr_size(enemies); k++) {
+        chk (cam_visible(enemies[k].xv, enemies[k].yv, 16.0)) {
+            i sx = cam_to_screen_x(enemies[k].xv);
+            i sy = cam_to_screen_y(enemies[k].yv);
+            draw_circle_fill(sx, sy, 8, COL_RED);
+        }
+    }
+
+    // Convert mouse click to world position for placing objects
+    chk (input_mouse_pressed(MouseBtn.BTN_LEFT)) {
+        f wx = cam_to_world_x(input_mouse_x());
+        f wy = cam_to_world_y(input_mouse_y());
+        place_object(wx, wy);
+    }
+}</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="particles"></a>
+        <h2>Particles</h2>
+        <p>CPU particle pool with 512 slots. Colour fades linearly over lifetime. Velocity decays 5% per frame. When all slots are full, the oldest particle is recycled.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>particles_init()</code></td><td>Initialise the pool — call once at startup</td></tr>
+            <tr><td><code>particles_update(dt)</code></td><td>Advance all live particles — call before drawing</td></tr>
+            <tr><td><code>particles_draw()</code></td><td>Draw all live particles — call after the world draw</td></tr>
+            <tr><td><code>particles_emit(x, y, vx, vy, lifetime, size, col)</code></td><td>Emit a single particle with given velocity, lifetime (seconds), pixel size, and colour</td></tr>
+            <tr><td><code>particles_burst(x, y, count, speed, lifetime, size, col)</code></td><td>Emit <code>count</code> particles in random directions at <code>speed</code></td></tr>
+            <tr><td><code>particles_burst_ring(x, y, count, speed, lifetime, size, col)</code></td><td>Emit particles evenly distributed in a full ring</td></tr>
+            <tr><td><code>particles_clear()</code></td><td>Immediately kill all live particles</td></tr>
+            <tr><td><code>particles_count()</code></td><td>Number of currently live particles</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>particles_init();
+
+lp (win_is_open()) {
+    f dt = time_delta();
+
+    // Update first, then draw world, then draw particles on top
+    particles_update(dt);
+    draw_clear(COL_BLACK);
+    draw_world();
+    particles_draw();
+    win_present();
+}
+
+// Explosion on enemy death
+fn v explode(f x, f y) {
+    particles_burst(cast(i)x, cast(i)y, 20, 150.0, 0.6, 3, COL_ORANGE);
+    particles_burst(cast(i)x, cast(i)y, 10, 80.0,  0.4, 2, COL_YELLOW);
+    sfx_explode();
+}
+
+// Continuous thruster trail behind player rocket
+chk (input_held(Key.KEY_W)) {
+    // Emit particles opposite to facing direction
+    f back_ang = ship_ang + cast(f) pi();
+    f vx = cast(f) cos(back_ang) * 120.0 + rng_range(-20.0, 20.0);
+    f vy = cast(f) sin(back_ang) * 120.0 + rng_range(-20.0, 20.0);
+    particles_emit(cast(i)px, cast(i)py, vx, vy, 0.3, 2,
+                   color_lerp(COL_ORANGE, COL_YELLOW, rng_f()));
+}
+
+// Ring shockwave
+fn v shockwave(f x, f y) {
+    particles_burst_ring(cast(i)x, cast(i)y, 32, 200.0, 0.4, 1, COL_WHITE);
+}</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="timers"></a>
+        <h2>Timers</h2>
+        <p>16-slot countdown pool (indices 0–15). <code>timer_tick</code> returns <code>true</code> on exactly the one frame a timer expires — useful for one-shot events.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>timer_set(slot, seconds)</code></td><td><code>v</code></td><td>Start countdown from <code>seconds</code></td></tr>
+            <tr><td><code>timer_tick(slot, dt)</code></td><td><code>b</code></td><td>Advance timer; returns <code>true</code> on the frame it expires</td></tr>
+            <tr><td><code>timer_reset(slot)</code></td><td><code>v</code></td><td>Restart from its original duration</td></tr>
+            <tr><td><code>timer_stop(slot)</code></td><td><code>v</code></td><td>Halt and mark as inactive</td></tr>
+            <tr><td><code>timer_active(slot)</code></td><td><code>b</code></td><td>True while counting down</td></tr>
+            <tr><td><code>timer_done(slot)</code></td><td><code>b</code></td><td>True after the timer has expired</td></tr>
+            <tr><td><code>timer_remaining(slot)</code></td><td><code>f</code></td><td>Seconds remaining</td></tr>
+            <tr><td><code>timer_elapsed(slot)</code></td><td><code>f</code></td><td>Seconds elapsed since start</td></tr>
+            <tr><td><code>timer_fraction(slot)</code></td><td><code>f</code></td><td>Progress in [0.0, 1.0]</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>// Assign slots by purpose using constants
+const i TIMER_WAVE    = 0;
+const i TIMER_INVULN  = 1;
+const i TIMER_RELOAD  = 2;
+const i TIMER_ANIMATE = 3;
+
+// Set timers at game start
+timer_set(TIMER_WAVE, 5.0);       // new wave every 5 seconds
+timer_set(TIMER_ANIMATE, 0.1);    // sprite animation frame every 0.1 s
+
+lp (win_is_open()) {
+    f dt = time_delta();
+
+    // Wave spawn
+    chk (timer_tick(TIMER_WAVE, dt)) {
+        spawn_wave();
+        timer_reset(TIMER_WAVE);
+    }
+
+    // Invulnerability flash using timer_fraction
+    chk (timer_active(TIMER_INVULN)) {
+        f flash = cast(f) fract(timer_elapsed(TIMER_INVULN) * 8.0);
+        player_col = flash gt 0.5 ? COL_WHITE : 0x000000;
+    }
+
+    // Reload cooldown bar
+    ui_bar(10, 560, 100, 10,
+           1.0 - timer_fraction(TIMER_RELOAD),
+           COL_DKGRAY, COL_YELLOW);
+
+    // Sprite animation frame advance
+    chk (timer_tick(TIMER_ANIMATE, dt)) {
+        anim_frame = (anim_frame + 1) % 4;
+        timer_reset(TIMER_ANIMATE);
+    }
+
+    // Start invulnerability on hit
+    chk (hit_detected) {
+        timer_set(TIMER_INVULN, 1.5);
+        take_damage(10);
+    }
+}</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="ui"></a>
+        <h2>UI Widgets</h2>
+        <p>Immediate-mode UI. Call <code>ui_begin</code> once per frame with the current mouse state, then call widget functions freely anywhere in the frame.
+        <code>ui_button</code> brightens on hover and darkens while held.
+        <code>ui_slider</code> returns the current value every frame.</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>ui_begin(mx, my, pressed, held)</code></td><td><code>v</code></td><td>Feed mouse state for this frame — call once before any widget</td></tr>
+            <tr><td><code>ui_button(x, y, w, h, label, scale, bg, border, text)</code></td><td><code>b</code></td><td>Returns <code>true</code> on the frame it is clicked</td></tr>
+            <tr><td><code>ui_label(x, y, text, scale, col)</code></td><td><code>v</code></td><td>Draw static text</td></tr>
+            <tr><td><code>ui_panel(x, y, w, h, bg, border)</code></td><td><code>v</code></td><td>Draw a filled panel with a border</td></tr>
+            <tr><td><code>ui_slider(x, y, w, h, val, lo, hi, bg, fill)</code></td><td><code>f</code></td><td>Draggable slider; returns current value each frame</td></tr>
+            <tr><td><code>ui_bar(x, y, w, h, t, bg, fill)</code></td><td><code>v</code></td><td>Read-only progress bar; t in [0, 1]</td></tr>
+            <tr><td><code>ui_bar_label(x, y, w, h, t, label, scale, bg, fill, text)</code></td><td><code>v</code></td><td>Progress bar with centred text label</td></tr>
+            <tr><td><code>ui_hovered(x, y, w, h)</code></td><td><code>b</code></td><td>True if the mouse cursor is inside the rectangle</td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>// Typical per-frame UI block
+ui_begin(input_mouse_x(), input_mouse_y(),
+         input_mouse_pressed(MouseBtn.BTN_LEFT),
+         input_mouse_held(MouseBtn.BTN_LEFT));
+
+// Main menu
+match (menu_state) {
+    case 0 {
+        ui_panel(260, 150, 280, 300, COL_DKGRAY, COL_GRAY);
+        ui_label(340, 170, "MAIN MENU", 2, COL_WHITE);
+
+        chk (ui_button(300, 220, 200, 36, "PLAY",     2, COL_DKBLUE,  COL_BLUE,  COL_WHITE)) { menu_state = 1; }
+        chk (ui_button(300, 270, 200, 36, "OPTIONS",  2, COL_DKGRAY,  COL_GRAY,  COL_WHITE)) { menu_state = 2; }
+        chk (ui_button(300, 320, 200, 36, "QUIT",     2, COL_DKRED,   COL_RED,   COL_WHITE)) { win_close(); }
+    }
+    case 2 {
+        ui_panel(200, 100, 400, 400, COL_DKGRAY, COL_GRAY);
+        ui_label(310, 120, "OPTIONS", 2, COL_WHITE);
+
+        // Volume slider  -  stores result back into volume variable
+        ui_label(220, 180, "VOLUME", 1, COL_LTGRAY);
+        volume = ui_slider(220, 200, 360, 24, volume, 0.0, 1.0, COL_DKGRAY, COL_TEAL);
+
+        // HP bar display
+        ui_label(220, 260, "HP", 1, COL_LTGRAY);
+        f hp_frac2 = cast(f) hp / cast(f) max_hp;
+        ui_bar_label(220, 280, 360, 24, hp_frac2, fmt(hp) + "/" + fmt(max_hp),
+                     1, COL_DKGRAY, COL_GREEN, COL_WHITE);
+
+        chk (ui_button(300, 370, 200, 36, "BACK", 2, COL_DKGRAY, COL_GRAY, COL_WHITE)) { menu_state = 0; }
+    }
+}</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="floatfmt"></a>
+        <h2>Float Formatting</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>fmt_f(val, decimals)</code></td><td><code>s</code></td><td>Format float to string with <code>decimals</code> decimal places — rounds to nearest</td></tr>
+            <tr><td><code>draw_float(x, y, val, decimals, scale, col)</code></td><td><code>v</code></td><td>Convenience wrapper: <code>fmt_f</code> then <code>draw_text</code></td></tr>
+          </tbody>
+        </table></div>
+        <pre data-lang="eris"><code>// Build a HUD string with formatted floats
+s speed_str = "SPD: " + fmt_f(body_speed(player_body), 1);  // "SPD: 142.3"
+draw_text(10, 40, speed_str, 1, COL_WHITE);
+
+// Draw velocity directly on screen
+draw_float(10, 56, body_speed(player_body), 2, 1, COL_LTGRAY);  // "142.37"
+
+// Timer display: "Time: 1.5"
+s timer_str = "Time: " + fmt_f(timer_remaining(0), 1);
+draw_text(win_width() - cast(i)(len(timer_str) * font_char_w(2)) - 10,
+          10, timer_str, 2, COL_YELLOW);</code></pre>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<script>
+const links = document.querySelectorAll('.sidebar-links a');
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      const id = e.target.id;
+      links.forEach(l => { l.classList.toggle('active', l.getAttribute('href') === '#' + id); });
+    }
+  });
+}, { rootMargin: '-20% 0px -70% 0px' });
+document.querySelectorAll('.section-anchor').forEach(a => observer.observe(a));
+</script>
+</body>
+</html>
