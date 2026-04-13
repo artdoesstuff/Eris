@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Eris — Getting Started</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .hero { padding: 64px 0 52px; border-bottom: 1px solid var(--border); margin-bottom: 56px; }
+  .hero-eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+    letter-spacing: 0.12em; text-transform: uppercase; color: var(--teal); margin-bottom: 20px;
+  }
+  .hero-eyebrow::before {
+    content: ''; display: inline-block; width: 7px; height: 7px;
+    background: var(--teal); border-radius: 50%; box-shadow: 0 0 10px var(--teal);
+  }
+  .hero-title {
+    font-family: var(--font-main); font-size: 52px; font-weight: 800;
+    color: var(--text); line-height: 1.1; letter-spacing: -0.035em; margin-bottom: 6px;
+  }
+  .hero-subtitle {
+    font-family: var(--font-main); font-size: 19px; font-weight: 400;
+    color: var(--text-muted); margin-bottom: 20px; letter-spacing: -0.01em;
+  }
+  .hero-subtitle strong { color: var(--accent); font-weight: 600; }
+  .hero-desc { font-size: 15px; color: var(--text-muted); line-height: 1.8; max-width: 620px; margin-bottom: 30px; }
+  .hero-badges { display: flex; flex-wrap: wrap; gap: 8px; }
+  .badge { font-family: var(--font-mono); font-size: 11.5px; padding: 4px 12px; border-radius: 20px; border: 1px solid var(--border-light); color: var(--text-muted); background: var(--bg-raised); }
+  .badge.accent { color: var(--accent); border-color: rgba(91,156,246,0.3); background: var(--accent-soft); }
+  .badge.teal   { color: var(--teal);   border-color: rgba(45,212,192,0.3);  background: var(--teal-glow); }
+
+  .philosophy-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 24px 0; }
+  .phil-card { background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; }
+  .phil-card h4 { margin-top: 0; font-size: 14px; font-weight: 700; color: var(--accent); margin-bottom: 8px; }
+  .phil-card p  { font-size: 13.5px; color: var(--text-muted); margin-bottom: 0; line-height: 1.65; }
+
+  .next-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 22px 0; }
+  .next-card {
+    background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+    padding: 20px 22px; text-decoration: none; display: block; color: inherit;
+    transition: border-color 0.18s, transform 0.18s, box-shadow 0.18s;
+  }
+  .next-card:hover { border-color: rgba(91,156,246,0.45); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(91,156,246,0.07); text-decoration: none; color: inherit; }
+  .next-card-icon  { font-size: 24px; margin-bottom: 10px; display: block; }
+  .next-card h4    { margin: 0 0 6px; font-size: 14.5px; font-weight: 700; color: var(--text); }
+  .next-card p     { font-size: 13px; color: var(--text-muted); margin: 0; line-height: 1.6; }
+  .next-card .arrow { display: inline-block; margin-top: 14px; font-family: var(--font-mono); font-size: 11px; color: var(--accent); letter-spacing: 0.04em; }
+
+  .loop-label { display: inline-block; font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 8px; border-radius: 4px; margin-bottom: 6px; }
+  .ll-init   { background: rgba(45,212,192,0.12);  color: var(--teal); }
+  .ll-event  { background: rgba(91,156,246,0.12);  color: var(--accent); }
+  .ll-update { background: rgba(167,139,250,0.12); color: var(--purple); }
+  .ll-draw   { background: rgba(86,211,100,0.12);  color: var(--green); }
+
+  .vs-table td:first-child { font-weight: 600; color: var(--text); white-space: nowrap; }
+
+  @media (max-width: 740px) {
+    .philosophy-grid { grid-template-columns: 1fr; }
+    .next-grid { grid-template-columns: 1fr; }
+    .hero-title { font-size: 36px; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <div class="topnav-inner">
+    <a href="index.html" class="nav-logo">
+      <div class="nav-logo-mark">E</div>
+      <span class="nav-logo-text">Eris</span>
+    </a>
+    <ul class="nav-links">
+      <li><a href="index.html" class="active">Getting Started</a></li>
+      <li><a href="language.html">Language</a></li>
+      <li><a href="stdlib.html">Standard Library</a></li>
+      <li><a href="gamelib.html">Game Library</a></li>
+      <li><a href="ersl.html">Eris Libraries</a></li>
+      <li><a href="advanced.html">Advanced</a></li>
+      <li><a href="examples.html">Examples</a></li>
+    </ul>
+    <span class="nav-version">v1.0</span>
+  </div>
+</nav>
+
+<div class="layout">
+
+  <aside class="sidebar">
+    <div class="sidebar-group">
+      <div class="sidebar-label">On This Page</div>
+      <ul class="sidebar-links">
+        <li><a href="#what-is-eris">What is Eris?</a></li>
+        <li><a href="#philosophy">Design Philosophy</a></li>
+        <li><a href="#building">Building the Compiler</a></li>
+        <li><a href="#usage">Running Programs</a></li>
+        <li><a href="#hello-world">Hello, World</a></li>
+        <li><a href="#types">Types</a></li>
+        <li><a href="#control-flow">Control Flow</a></li>
+        <li><a href="#functions">Functions &amp; State</a></li>
+        <li><a href="#game-loop">The Game Loop</a></li>
+        <li><a href="#first-game">Your First Game</a></li>
+        <li><a href="#structure">How Compilation Works</a></li>
+        <li><a href="#whats-next">What's Next</a></li>
+      </ul>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="content">
+
+      
+      <div class="hero">
+        <div class="hero-eyebrow">Getting Started</div>
+        <h1 class="hero-title">Eris</h1>
+        <p class="hero-subtitle">A compiled language that <strong>transpiles to C++</strong> — built for making games.</p>
+        <p class="hero-desc">
+          Eris is a small, opinionated language that strips away C++ ceremony and replaces it
+          with a tighter syntax. You write <code>.ers</code> files; Eris generates a single
+          <code>.cpp</code> translation unit and immediately compiles it with
+          <code>clang++</code> or <code>g++</code>. No build systems. No package managers.
+          No runtime. Just a compiler binary and your source file.
+        </p>
+        <p class="hero-desc">
+          Everything a game needs — a window, a software renderer, input handling, audio
+          synthesis, tilemaps, physics, particles, a camera, noise, tweening, UI, and more —
+          is baked directly into the compiler and available in every program with zero imports.
+        </p>
+        <div class="hero-badges">
+          <span class="badge accent">Transpiles to C++26</span>
+          <span class="badge teal">Native binary output</span>
+          <span class="badge">Linux &amp; Windows</span>
+          <span class="badge">No runtime dependencies</span>
+          <span class="badge">Game library built-in</span>
+        </div>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="what-is-eris"></a>
+        <h2>What is Eris?</h2>
+        <p>
+          Eris sits between a scripting language and raw C++. It is fully compiled to native
+          machine code — there is no interpreter, no virtual machine, no garbage collector.
+          At the same time it is far less verbose than C++: types are short single characters
+          (<code>i</code> for <code>int32_t</code>, <code>f</code> for <code>float</code>),
+          control flow uses concise keywords (<code>chk</code> for <code>if</code>,
+          <code>lp</code> for <code>while</code>), and comparison operators are English words
+          (<code>eq</code>, <code>lt</code>, <code>gte</code>) rather than symbols.
+        </p>
+        <p>
+          The compilation model is deliberately simple. The Eris compiler reads your source,
+          produces one <code>.cpp</code> file, and hands it directly to the system C++ compiler.
+          On Linux the resulting binary runs immediately and is then deleted — the workflow
+          feels like a scripting language even though the output is native code. On Windows
+          a <code>.exe</code> is written to disk instead.
+        </p>
+        <p>
+          The built-in game library covers what most 2D (and some 3D) games need without
+          pulling in external engines or frameworks. It is designed so a complete game can
+          live in a single <code>.ers</code> file, though larger projects can split code
+          across multiple files using <code>add</code> statements, or package reusable
+          components into <code>.ersl</code> library files.
+        </p>
+
+        <div class="philosophy-grid">
+          <div class="phil-card">
+            <h4>Window &amp; Drawing</h4>
+            <p>Framebuffer-based software rasteriser. Pixel drawing, rectangles, circles,
+            triangles, polygons, arcs, gradients, sprites, pixel blitting, TTF and bitmap fonts.</p>
+          </div>
+          <div class="phil-card">
+            <h4>Input</h4>
+            <p>Per-frame keyboard and mouse state with held, pressed, and released queries.
+            Axis helpers for WASD/arrow movement. No manual event bookkeeping required.</p>
+          </div>
+          <div class="phil-card">
+            <h4>Audio</h4>
+            <p>Procedural synthesis with 8 simultaneous voices. Sine, square, saw, triangle,
+            and noise waveforms. ADSR envelopes, frequency sweeps, and 12 built-in SFX presets.</p>
+          </div>
+          <div class="phil-card">
+            <h4>Math &amp; Physics</h4>
+            <p>Vec2, Vec3, Mat2–4, Quat. 2D and 3D AABB, circle, sphere, and plane collision.
+            Ray casting. Rigid body dynamics. Bézier curves and numerical calculus.</p>
+          </div>
+          <div class="phil-card">
+            <h4>Tilemaps &amp; World</h4>
+            <p>Simple and custom tilemaps with a floating-point scroll camera. Perlin noise,
+            fractal Brownian motion, procedural terrain and BSP dungeon generation.</p>
+          </div>
+          <div class="phil-card">
+            <h4>Effects &amp; UI</h4>
+            <p>512-slot CPU particle pool, 16-slot tween animator with 25 easing functions,
+            16-slot countdown timers, and an immediate-mode UI widget set.</p>
+          </div>
+        </div>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="philosophy"></a>
+        <h2>Design Philosophy</h2>
+        <p>
+          Eris makes a few opinionated trade-offs that are worth understanding before you
+          start, because they affect how programs are structured.
+        </p>
+
+        <h3>Explicit over implicit</h3>
+        <p>
+          There is no type inference. Every variable declaration starts with its type keyword.
+          There are no default values — you always provide an initialiser. This makes code
+          readable at a glance: you always know what a variable holds without tracing backwards
+          through assignments.
+        </p>
+
+        <h3>Functions cannot see the outside world</h3>
+        <p>
+          This is the most important rule in Eris, and the one that surprises new users most.
+          Functions declared with <code>fn</code> compile <em>above</em>
+          <code>int main()</code> in the generated C++. Top-level variable declarations
+          compile <em>inside</em> <code>main</code>. That means any <code>fn</code> you
+          write has no access to any top-level variable — they simply don't exist in the
+          scope where functions live.
+        </p>
+        <p>
+          The solution is the <code>raw{}</code> block. Code inside <code>raw{}</code> is
+          verbatim C++ injected before <code>main</code>, and it is the standard place to
+          declare <code>static</code> global variables alongside getter and setter functions
+          that expose them to Eris code. It sounds unusual at first, but it becomes natural
+          quickly and keeps all shared mutable state explicit and findable in one place.
+        </p>
+
+        <h3>One translation unit</h3>
+        <p>
+          All source files — your main file and anything you <code>add</code> — are inlined
+          into a single <code>.cpp</code> before compilation. There are no header files, no
+          separate compilation steps, and no link-time visibility rules to think about.
+          Every function sees every other function, and forward declarations are generated
+          automatically so call order within a file never matters.
+        </p>
+
+        <h3>Operators as words</h3>
+        <p>
+          Comparison operators in Eris are English words: <code>eq</code>, <code>neq</code>,
+          <code>lt</code>, <code>lte</code>, <code>gt</code>, <code>gte</code>. Logical
+          operators are <code>and</code>, <code>or</code>, <code>not</code>. Bitwise operators
+          have short prefixed names: <code>bnd</code>, <code>bor</code>, <code>bxor</code>,
+          <code>bnot</code>. The symbols <code>==</code>, <code>!=</code>, <code>&lt;</code>
+          and so on are only valid inside <code>raw{}</code> C++ blocks. This eliminates
+          an entire class of operator-precedence mistakes.
+        </p>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="building"></a>
+        <h2>Building the Compiler</h2>
+        <p>
+          The Eris compiler is itself a C++ program. You compile it once and then use the
+          resulting <code>eris</code> binary to compile your games. Six source files are involved.
+        </p>
+
+        <div class="table-wrap"><table>
+          <thead><tr><th>File</th><th>Role</th></tr></thead>
+          <tbody>
+            <tr><td><code>lexer.cpp / .hpp</code></td><td>Tokenises Eris source text into a stream of typed tokens</td></tr>
+            <tr><td><code>parser.cpp / .hpp</code></td><td>Parses tokens into an AST and walks it to emit C++ text</td></tr>
+            <tr><td><code>stdlib.cpp / .hpp</code></td><td>Standard library preamble — injected into every generated file</td></tr>
+            <tr><td><code>glib.cpp / .hpp</code></td><td>Game library for Linux (X11, ffplay)</td></tr>
+            <tr><td><code>gwlib.cpp / .hpp</code></td><td>Game library for Windows (Win32, waveOut)</td></tr>
+            <tr><td><code>main.cpp</code></td><td>Compiler driver — argument parsing, temp file handling, invoking the C++ compiler</td></tr>
+          </tbody>
+        </table></div>
+
+        <p><code>clang++</code> is preferred for its full C++26 support:</p>
+        <pre data-lang="bash"><code>clang++ -std=c++26 -O2 -Wall -Wno-unused-variable -Wno-unused-function \
+    main.cpp lexer.cpp parser.cpp stdlib.cpp glib.cpp gwlib.cpp -o eris</code></pre>
+
+        <p>If only <code>g++</code> is available, use C++20:</p>
+        <pre data-lang="bash"><code>g++ -std=c++20 -O2 -Wall -Wno-unused-variable -Wno-unused-function \
+    main.cpp lexer.cpp parser.cpp stdlib.cpp glib.cpp gwlib.cpp -o eris</code></pre>
+
+        <h3>Optional runtime dependencies</h3>
+        <p>These are not needed to build the compiler — only to use certain features at runtime:</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Package</th><th>Platform</th><th>What it enables</th><th>Install</th></tr></thead>
+          <tbody>
+            <tr><td><code>libfreetype6-dev</code></td><td>Linux</td><td>TTF font loading via <code>font_load_ttf()</code></td><td><code>sudo apt install libfreetype6-dev</code></td></tr>
+            <tr><td><code>ffmpeg</code> (ffplay)</td><td>Linux</td><td>Audio output — without this <code>audio_ok()</code> returns false</td><td><code>sudo apt install ffmpeg</code></td></tr>
+            <tr><td><code>mingw-w64</code></td><td>Linux</td><td>Cross-compile to Windows via the <code>--windows</code> flag</td><td><code>sudo apt install mingw-w64</code></td></tr>
+          </tbody>
+        </table></div>
+
+        <div class="callout info">
+          <div class="callout-title">Windows builds are fully self-contained</div>
+          <p>Programs compiled with <code>--windows</code> are statically linked — they bundle
+          all runtime dependencies into the <code>.exe</code>. The file runs on any Windows
+          machine or through Wine without installers or DLLs.</p>
+        </div>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="usage"></a>
+        <h2>Running Programs</h2>
+        <p>
+          Point the <code>eris</code> binary at any <code>.ers</code> file. On Linux the
+          program compiles, runs immediately, and the binary is deleted — the whole cycle
+          takes under a second for small projects.
+        </p>
+
+        <pre data-lang="bash"><code># Compile and run immediately (Linux)
+./eris game.ers
+
+# Cross-compile to a Windows .exe (requires mingw-w64)
+./eris game.ers --windows
+
+# Give the output a specific name
+./eris game.ers -o mygame
+
+# Cross-compile with a specific name
+./eris game.ers --windows -o shooter
+
+# Print generated C++ to stdout without compiling  -  your main debug tool
+./eris game.ers --emit</code></pre>
+
+        <div class="table-wrap vs-table"><table>
+          <thead><tr><th></th><th>Linux</th><th>Windows (cross-compiled)</th></tr></thead>
+          <tbody>
+            <tr><td>C++ compiler</td><td><code>clang++</code> or <code>g++</code></td><td><code>x86_64-w64-mingw32-g++</code></td></tr>
+            <tr><td>C++ standard</td><td>C++26</td><td>C++20</td></tr>
+            <tr><td>After build</td><td>Binary runs then is deleted</td><td><code>.exe</code> saved to disk</td></tr>
+            <tr><td>Windowing</td><td>X11</td><td>Win32 native</td></tr>
+            <tr><td>Audio</td><td>Routed through <code>ffplay</code></td><td>Win32 <code>waveOut</code> (built-in)</td></tr>
+            <tr><td>TTF fonts</td><td>FreeType (if installed)</td><td>Not supported — always false</td></tr>
+            <tr><td>Runtime deps</td><td>None (+ optional <code>ffplay</code>)</td><td>None — fully static</td></tr>
+          </tbody>
+        </table></div>
+
+        <p>
+          When the C++ compiler reports an error on a generated file, use <code>--emit</code>
+          to inspect what Eris produced:
+        </p>
+        <pre data-lang="bash"><code>./eris game.ers --emit | less</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="hello-world"></a>
+        <h2>Hello, World</h2>
+        <p>
+          Eris has no explicit <code>main()</code>. Every statement at the top level of your
+          source file — outside any function body — compiles directly into
+          <code>int main()</code> in the generated C++. There is no entry point boilerplate.
+        </p>
+
+        <pre data-lang="eris"><code>out "Hello, World!";</code></pre>
+
+        <p>
+          <code>out</code> prints its arguments to stdout followed by a newline. Multiple
+          comma-separated values print on the same line separated by spaces:
+        </p>
+
+        <pre data-lang="eris"><code>i score = 9001;
+s name  = "Kira";
+b alive = true;
+
+out "Player:", name;
+out "Score:",  score;
+out "Alive:",  alive;    // prints 1 for true, 0 for false</code></pre>
+
+        <p>
+          <code>in</code> reads whitespace-delimited input from stdin into an existing variable.
+          The variable must already be declared:
+        </p>
+
+        <pre data-lang="eris"><code>s player_name;
+out "Enter your name:";
+in player_name;
+out "Welcome,", player_name;</code></pre>
+
+        <p>
+          Save as <code>hello.ers</code> and run with <code>./eris hello.ers</code>.
+          That is the full workflow.
+        </p>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="types"></a>
+        <h2>Types</h2>
+        <p>
+          Every type is a short keyword. Types are always explicit — there is no
+          <code>auto</code> and no inference. Every variable declaration starts with the type.
+        </p>
+
+        <div class="table-wrap"><table>
+          <thead><tr><th>Eris</th><th>C++ equivalent</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td><code>i</code></td><td><code>int32_t</code></td><td>The default integer type</td></tr>
+            <tr><td><code>i8</code> <code>i16</code> <code>i32</code> <code>i64</code></td><td><code>int8_t</code> … <code>int64_t</code></td><td>Sized signed integers</td></tr>
+            <tr><td><code>u</code></td><td><code>uint32_t</code></td><td>Default unsigned — also used for packed colours (<code>0x00RRGGBB</code>)</td></tr>
+            <tr><td><code>u8</code> <code>u16</code> <code>u32</code> <code>u64</code></td><td><code>uint8_t</code> … <code>uint64_t</code></td><td>Sized unsigned integers</td></tr>
+            <tr><td><code>f</code></td><td><code>float</code></td><td>32-bit float — used for most game values like position and velocity</td></tr>
+            <tr><td><code>d</code></td><td><code>double</code></td><td>64-bit float</td></tr>
+            <tr><td><code>ld</code></td><td><code>long double</code></td><td>Used throughout the math and vector standard library</td></tr>
+            <tr><td><code>b</code></td><td><code>bool</code></td><td>Boolean — literals are <code>true</code> and <code>false</code></td></tr>
+            <tr><td><code>s</code></td><td><code>std::string</code></td><td>Concatenation uses <code>+=</code></td></tr>
+            <tr><td><code>v</code></td><td><code>void</code></td><td>Return type only — not a variable type</td></tr>
+          </tbody>
+        </table></div>
+
+        <pre data-lang="eris"><code>i  score  = 0;
+f  speed  = 220.5;
+b  alive  = true;
+s  label  = "player";
+u  colour = 0xFF8800;    // hex literals supported for any integer type
+i64 big   = 9000000000;
+
+// const emits constexpr  -  file-scope compile-time constants only
+const i  TILE_SIZE = 32;
+const f  GRAVITY   = 9.81;
+const u  SKY_COL   = 0x87CEEB;</code></pre>
+
+        <p>
+          All type keywords are reserved — you cannot use them as variable, parameter, or
+          function names. The most common mistake is using <code>i</code> as a loop counter
+          (it means <em>int32_t</em>, not <em>index</em>). Use <code>k</code>, <code>idx</code>,
+          or <code>num</code> instead.
+        </p>
+
+        <h3>Type casting</h3>
+        <p>
+          <code>cast(type)</code> emits a C-style cast. It always <strong>truncates toward
+          zero</strong> — it does not round. Wrap with <code>round(x)</code> first when you
+          need nearest-integer behaviour:
+        </p>
+        <pre data-lang="eris"><code>f fv        = 3.9;
+i truncated = cast(i) fv;           // → 3
+i rounded   = cast(i) round(fv);    // → 4
+
+// Common pattern: float world position → integer screen pixel
+i screen_x = cast(i) world_x;
+i screen_y = cast(i) world_y;</code></pre>
+
+        <h3>Arrays</h3>
+        <p>
+          Appending <code>[]</code> to any type declares a <code>std::vector</code>.
+          A set of built-in array functions covers all common operations:
+        </p>
+        <pre data-lang="eris"><code>i[] scores;
+s[] names;
+
+arr_push(scores, 100);
+arr_push(scores, 250);
+arr_push(names,  "Kira");
+
+out arr_size(scores);      // 2
+out arr_back(scores);      // 250
+arr_sort(scores);          // ascending in-place
+arr_remove(scores, 0);     // remove by index</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="control-flow"></a>
+        <h2>Control Flow</h2>
+        <p>
+          Eris uses short keywords for all control flow. Braces are always required —
+          there are no braceless single-line bodies. Comparison operators are words, not
+          symbols.
+        </p>
+
+        <h3>chk / el — conditional</h3>
+        <pre data-lang="eris"><code>chk (hp lte 0) {
+    die();
+} el chk (hp lt 25) {
+    play_hurt_sound();
+} el {
+    // healthy
+}
+
+// Compound conditions using and / or / not
+chk (score gt 1000 and lives gt 0) { show_bonus(); }
+chk (not paused or cutscene_active) { update_world(); }</code></pre>
+
+        <h3>lp — while loop</h3>
+        <pre data-lang="eris"><code>i k = 0;
+lp (k lt 10) { out k; k++; }
+
+// brk exits the loop, cnt continues to the next iteration
+lp (true) {
+    chk (input_pressed(Key.KEY_ESC)) { brk; }
+    process();
+}</code></pre>
+
+        <h3>flp — for loop</h3>
+        <pre data-lang="eris"><code>flp (i k = 0; k lt arr_size(enemies); k++) {
+    enemies[k].xv += enemies[k].vx * dt;
+    enemies[k].yv += enemies[k].vy * dt;
+}
+
+// Reverse iteration  -  safe for removing elements while iterating
+flp (i k = arr_size(bullets) - 1; k gte 0; k--) {
+    chk (bullets[k].dead) { arr_remove(bullets, k); }
+}</code></pre>
+
+        <h3>match / case</h3>
+        <p>
+          Integer <code>match</code> compiles to a C++ <code>switch</code> — each block has
+          an implicit break. String <code>match</code> compiles to an
+          <code>if</code>/<code>else if</code> chain. An <code>el</code> block is the default.
+        </p>
+        <pre data-lang="eris"><code>match (game_state) {
+    case 0 { run_menu(); }
+    case 1 { run_game(); }
+    case 2 { run_game_over(); }
+    el     { out "unhandled state"; }
+}
+
+match (cmd) {
+    case "fire" { shoot(); }
+    case "jump" { jump(); }
+    el          { out "unknown command:", cmd; }
+}</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="functions"></a>
+        <h2>Functions &amp; Shared State</h2>
+        <p>
+          Functions are declared with <code>fn</code>, followed by the return type, then the
+          name, then the parameter list. All functions are automatically forward-declared —
+          the order they appear in your file doesn't matter.
+        </p>
+
+        <pre data-lang="eris"><code>fn i clamp_hp(i current, i maximum) {
+    ret iclamp(current, 0, maximum);
+}
+
+fn b is_dead(i hp) {
+    ret hp lte 0;
+}
+
+fn s format_time(f seconds) {
+    i mins = cast(i)(seconds / 60.0);
+    i secs = cast(i) fmod_manual(seconds, 60.0);
+    ret fmt(mins) + ":" + fmt(secs);
+}
+
+// Void functions  -  ret is optional
+fn v reset_combo() {
+    // ...
+}</code></pre>
+
+        <h3>The shared state pattern</h3>
+        <p>
+          Here is the rule that shapes every Eris program. This does not work:
+        </p>
+
+        <pre data-lang="eris"><code>// BROKEN  -  hp is declared at top level, which lands inside main()
+i hp = 100;
+
+fn v take_damage(i amount) {
+    hp -= amount;   // hp does not exist in this scope
+}</code></pre>
+
+        <p>
+          <code>hp</code> is a top-level statement so it compiles into <code>int main()</code>.
+          But <code>take_damage</code> compiles above <code>main</code>. They're in different
+          scopes. The fix is to use <code>raw{}</code>, which emits C++ before <code>main</code>
+          — the same scope where functions live:
+        </p>
+
+        <pre data-lang="eris"><code>// CORRECT  -  raw{} is emitted before main, shared with all fn code
+raw {
+    static int32_t g_hp    = 100;
+    static int32_t g_maxhp = 100;
+
+    void    hp_set(int32_t v)  { g_hp = v; }
+    int32_t hp_get()           { return g_hp; }
+    float   hp_frac()          { return (float)g_hp / (float)g_maxhp; }
+}
+
+fn v take_damage(i amount) { hp_set(imax(hp_get() - amount, 0)); }
+fn v heal(i amount)        { hp_set(iclamp(hp_get() + amount, 0, g_maxhp)); }
+fn b is_dead()             { ret hp_get() lte 0; }
+fn f hp_fraction()         { ret hp_frac(); }</code></pre>
+
+        <p>
+          Every non-trivial Eris game follows this pattern. Any state that multiple functions
+          share — player position, score, game flags, enemy arrays — lives in a
+          <code>raw{}</code> block as <code>static</code> C++ variables with named accessor
+          functions. It keeps all mutable globals visible and explicit.
+        </p>
+
+        <h3>Structs</h3>
+        <p>
+          Use <code>str</code> to group related data. Structs have no constructors — declare
+          a variable of the struct type, assign fields, and push it into a dynamic array
+          if needed:
+        </p>
+
+        <pre data-lang="eris"><code>str Bullet {
+    f xv;
+    f yv;
+    f vx;
+    f vy;
+    b alive;
+};
+
+Bullet[] bullets;
+
+fn v spawn_bullet(f ox, f oy, f angle, f speed) {
+    Bullet bv;
+    bv.xv    = ox;
+    bv.yv    = oy;
+    bv.vx    = cast(f) cos(angle) * speed;
+    bv.vy    = cast(f) sin(angle) * speed;
+    bv.alive = true;
+    arr_push(bullets, bv);
+}
+
+fn v update_bullets(f dt) {
+    flp (i k = arr_size(bullets) - 1; k gte 0; k--) {
+        bullets[k].xv += bullets[k].vx * dt;
+        bullets[k].yv += bullets[k].vy * dt;
+        chk (not bullets[k].alive) { arr_remove(bullets, k); }
+    }
+}</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="game-loop"></a>
+        <h2>The Game Loop</h2>
+        <p>
+          A real-time game needs to open a window, poll for input events each frame, update
+          the world state, render the result, and sleep until the next frame. Eris exposes
+          all of this directly with no abstraction layer in between.
+        </p>
+
+        <p>Every frame has four distinct phases:</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 20px;">
+          <span class="loop-label ll-init">1 Init</span>
+          <span class="loop-label ll-event">2 Events</span>
+          <span class="loop-label ll-update">3 Update</span>
+          <span class="loop-label ll-draw">4 Draw</span>
+        </div>
+
+        <pre data-lang="eris"><code>//  1. Init 
+win_open(800, 600, "My Game");   // create the window and framebuffer
+time_init();                     // start the high-resolution timer
+time_set_fps(60);                // sleep to target 60 fps at frame end
+input_init();                    // clear all held/pressed/released state
+audio_init();                    // start the audio engine
+
+lp (win_is_open()) {
+
+    //  Frame boundary 
+    time_frame_begin();          // record the start of this frame
+    time_tick();                 // measure elapsed time since last frame
+    f dt = time_delta();         // seconds since last frame  -  always use this
+
+    //  2. Events 
+    input_update();              // move 'pressed' state forward by one frame
+    lp (win_poll()) {            // drain the OS event queue one event at a time
+        input_on_event();        // feed each event into the input system
+        chk (win_ev_kind() eq EvKind.EV_QUIT)    { win_close(); }
+        chk (win_ev_kind() eq EvKind.EV_KEYDOWN) {
+            chk (win_ev_key() eq Key.KEY_ESC)    { win_close(); }
+        }
+    }
+
+    //  3. Update 
+    chk (input_held(Key.KEY_LEFT))     { px -= 220.0 * dt; }
+    chk (input_held(Key.KEY_RIGHT))    { px += 220.0 * dt; }
+    chk (input_pressed(Key.KEY_SPACE)) { jump(); sfx_jump(); }
+    chk (input_mouse_pressed(MouseBtn.BTN_LEFT)) {
+        fire(cast(f)input_mouse_x(), cast(f)input_mouse_y());
+    }
+
+    //  4. Draw 
+    draw_clear(COL_BLACK);                            // wipe the previous frame
+    draw_rect_fill(cast(i)px, cast(i)py, 24, 24, COL_CYAN);
+    draw_label_int(4, 4, "FPS:", cast(i)time_fps(), 1, COL_LTGRAY);
+    win_present();                                    // blit framebuffer to screen
+
+    time_frame_end();            // sleep until next frame is due
+}</code></pre>
+
+        <div class="callout">
+          <div class="callout-title">Always multiply movement by dt</div>
+          <p>
+            <code>time_delta()</code> returns seconds elapsed since the last frame — around
+            0.016 at 60 fps. Multiplying every velocity, animation step, and timer countdown
+            by <code>dt</code> makes them frame-rate independent. The game runs at the same
+            speed at 30, 60, or 144 fps. Never move things by a fixed number of pixels per frame.
+          </p>
+        </div>
+
+        <h3>held vs pressed vs released</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Function</th><th>True when…</th><th>Use for…</th></tr></thead>
+          <tbody>
+            <tr><td><code>input_held(key)</code></td><td>Every frame the key stays held down</td><td>Continuous movement, holding a button</td></tr>
+            <tr><td><code>input_pressed(key)</code></td><td>Only on the <em>first</em> frame the key goes down</td><td>Jumping, shooting, menu selection</td></tr>
+            <tr><td><code>input_released(key)</code></td><td>Only on the frame the key comes back up</td><td>Charge-release, drag-and-drop confirm</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="first-game"></a>
+        <h2>Your First Game</h2>
+        <p>
+          Here is a complete, playable game in about 55 lines. A cyan player chases a yellow
+          target dot. Each catch earns a point, plays a sound, spawns a particle burst,
+          and teleports the dot to a new random position. It demonstrates the
+          <code>raw{}</code> state pattern, RNG, delta-time movement, proximity detection,
+          audio, particles, and the full game loop working together.
+        </p>
+
+        <pre data-lang="eris"><code>//  Shared state 
+raw {
+    static float g_px = 400.0f, g_py = 300.0f;   // player position
+    static float g_tx = 200.0f, g_ty = 150.0f;   // target dot position
+    static int32_t g_score = 0;
+
+    float px()  { return g_px; }   float py()  { return g_py; }
+    float tx()  { return g_tx; }   float ty()  { return g_ty; }
+
+    void move_player(float dx, float dy) {
+        g_px = g_px + dx;   g_py = g_py + dy;
+    }
+
+    void new_target() {
+        g_tx = 24.0f + rng_int(752);
+        g_ty = 24.0f + rng_int(552);
+    }
+
+    void  add_score() { g_score++; }
+    int32_t score()   { return g_score; }
+}
+
+//  Initialise 
+win_open(800, 600, "Catch the Dot!");
+time_init();
+time_set_fps(60);
+input_init();
+audio_init();
+particles_init();
+rng_seed(42);
+
+//  Game loop 
+lp (win_is_open()) {
+    time_frame_begin();
+    time_tick();
+    f dt = time_delta();
+
+    input_update();
+    lp (win_poll()) {
+        input_on_event();
+        chk (win_ev_kind() eq EvKind.EV_QUIT)    { win_close(); }
+        chk (win_ev_kind() eq EvKind.EV_KEYDOWN)  {
+            chk (win_ev_key() eq Key.KEY_ESC) { win_close(); }
+        }
+    }
+
+    // Move player with WASD
+    f spd = 240.0;
+    chk (input_held(Key.KEY_W)) { move_player(0.0,  -spd * dt); }
+    chk (input_held(Key.KEY_S)) { move_player(0.0,   spd * dt); }
+    chk (input_held(Key.KEY_A)) { move_player(-spd * dt, 0.0);  }
+    chk (input_held(Key.KEY_D)) { move_player( spd * dt, 0.0);  }
+
+    // Catch the dot  -  proximity check without sqrt
+    f dx = px() - tx();
+    f dy = py() - ty();
+    chk (dx*dx + dy*dy lt 576.0) {   // 576 = 24²
+        add_score();
+        sfx_coin();
+        particles_burst(cast(i)tx(), cast(i)ty(), 16, 110.0, 0.5, 3, COL_YELLOW);
+        new_target();
+    }
+
+    particles_update(dt);
+
+    // Draw
+    draw_clear(color_rgb(10, 12, 22));
+    particles_draw();
+    draw_circle_fill(cast(i)tx(), cast(i)ty(), 10, COL_YELLOW);
+    draw_circle_fill(cast(i)px(), cast(i)py(), 14, COL_CYAN);
+    draw_label_int(10, 10, "Score:", score(), 2, COL_WHITE);
+    win_present();
+
+    time_frame_end();
+}</code></pre>
+
+        <p>
+          Save this as <code>catch.ers</code> and run <code>./eris catch.ers</code>.
+          Some ideas for extending it: add a countdown timer using <code>timer_set</code>,
+          make the dot drift on its own, spawn an enemy that chases the player, or track a
+          personal best with <code>save_set_i</code> and <code>save_get_i</code>.
+        </p>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="structure"></a>
+        <h2>How Compilation Works</h2>
+        <p>
+          Understanding the output structure explains several Eris behaviours —
+          especially why functions can't see top-level variables, and why declaration
+          order in a file doesn't matter.
+        </p>
+        <p>
+          The compiler produces a single <code>.cpp</code> file assembled in this exact order,
+          then immediately passes it to <code>clang++</code> or <code>g++</code>:
+        </p>
+
+        <div class="table-wrap"><table>
+          <thead><tr><th>#</th><th>Content</th><th>Why here</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Standard library preamble (<code>stdlib.cpp</code>)</td><td>Math, vectors, physics, etc. must be available to both the game library and user code</td></tr>
+            <tr><td>2</td><td>Game library (<code>glib.cpp</code> or <code>gwlib.cpp</code>)</td><td>Window, draw, input, audio — available to all user code below</td></tr>
+            <tr><td>3</td><td>User <code>raw{}</code> blocks</td><td>Your C++ helpers and shared state — in source order</td></tr>
+            <tr><td>4</td><td>Enum declarations</td><td>Must precede any function that refers to their members</td></tr>
+            <tr><td>5</td><td><code>const</code> declarations (as <code>constexpr</code>)</td><td>File-scope compile-time constants</td></tr>
+            <tr><td>6</td><td>Struct declarations</td><td>Must precede functions that use them as parameters or return types</td></tr>
+            <tr><td>7</td><td>Function prototypes (auto-generated for all <code>fn</code>)</td><td>This is what makes call order irrelevant within a file</td></tr>
+            <tr><td>8</td><td>Function definitions</td><td>The actual bodies of your <code>fn</code> declarations</td></tr>
+            <tr><td>9</td><td><code>int main() { … return 0; }</code></td><td>All top-level non-declaration statements, in source order</td></tr>
+          </tbody>
+        </table></div>
+
+        <p>
+          Items 3–8 are all <em>above</em> <code>main</code>. Item 9 <em>is</em>
+          <code>main</code>. This is exactly why top-level Eris variables (item 9) are
+          invisible to functions (item 8) — they're in different scopes in the generated C++.
+          It also explains why <code>raw{}</code> works: code in <code>raw{}</code> is placed
+          at item 3, sharing the same pre-<code>main</code> scope with all functions.
+        </p>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="whats-next"></a>
+        <h2>What's Next</h2>
+        <p>
+          You know enough now to write real programs. These four pages document everything
+          else in full detail:
+        </p>
+
+        <div class="next-grid">
+          <a href="language.html" class="next-card">
+            <span class="next-card-icon">📖</span>
+            <h4>Language Reference</h4>
+            <p>The complete syntax — every type, operator, control-flow construct,
+            struct, enum, array function, and string operation. The authoritative
+            reference for anything the language itself provides.</p>
+            <span class="arrow">language.html →</span>
+          </a>
+          <a href="stdlib.html" class="next-card">
+            <span class="next-card-icon">🔢</span>
+            <h4>Standard Library</h4>
+            <p>Math, Vec2, Vec3, Mat2–4, Quat, 2D and 3D physics, Bézier curves,
+            numerical calculus, time, RNG, file I/O, and save data — with full
+            function tables and working examples.</p>
+            <span class="arrow">stdlib.html →</span>
+          </a>
+          <a href="gamelib.html" class="next-card">
+            <span class="next-card-icon">🕹️</span>
+            <h4>Game Library</h4>
+            <p>Window management, the full drawing API, fonts, input, audio,
+            noise, tweening, tilemaps, procedural generation, the world camera,
+            particles, timers, and immediate-mode UI.</p>
+            <span class="arrow">gamelib.html →</span>
+          </a>
+          <a href="ersl.html" class="next-card">
+            <span class="next-card-icon">📦</span>
+            <h4>Eris Libraries (.ersl)</h4>
+            <p>How to write and distribute reusable code as <code>.ersl</code>
+            files. Namespaces, the <code>ns</code> keyword, shared state patterns
+            inside libraries, and worked examples.</p>
+            <span class="arrow">ersl.html →</span>
+          </a>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<script>
+const links = document.querySelectorAll('.sidebar-links a');
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      const id = e.target.id;
+      links.forEach(l => {
+        l.classList.toggle('active', l.getAttribute('href') === '#' + id);
+      });
+    }
+  });
+}, { rootMargin: '-20% 0px -70% 0px' });
+document.querySelectorAll('.section-anchor').forEach(a => observer.observe(a));
+</script>
+</body>
+</html>

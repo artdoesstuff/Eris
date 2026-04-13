@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Eris — Language Reference</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav class="topnav">
+  <div class="topnav-inner">
+    <a href="index.html" class="nav-logo">
+      <div class="nav-logo-mark">E</div>
+      <span class="nav-logo-text">Eris</span>
+    </a>
+    <ul class="nav-links">
+      <li><a href="index.html">Getting Started</a></li>
+      <li><a href="language.html" class="active">Language</a></li>
+      <li><a href="stdlib.html">Standard Library</a></li>
+      <li><a href="gamelib.html">Game Library</a></li>
+      <li><a href="ersl.html">Eris Libraries</a></li>
+      <li><a href="advanced.html">Advanced</a></li>
+      <li><a href="examples.html">Examples</a></li>
+    </ul>
+    <span class="nav-version">v1.0</span>
+  </div>
+</nav>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-group">
+      <div class="sidebar-label">Types</div>
+      <ul class="sidebar-links">
+        <li><a href="#types">Type System</a></li>
+        <li><a href="#variables">Variables</a></li>
+        <li><a href="#constants">Constants</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-label">Operators</div>
+      <ul class="sidebar-links">
+        <li><a href="#arithmetic">Arithmetic</a></li>
+        <li><a href="#comparison">Comparison</a></li>
+        <li><a href="#logical">Logical</a></li>
+        <li><a href="#bitwise">Bitwise</a></li>
+        <li><a href="#casting">Type Casting</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-label">Control Flow</div>
+      <ul class="sidebar-links">
+        <li><a href="#chk">chk / el</a></li>
+        <li><a href="#match">match / case</a></li>
+        <li><a href="#lp">lp — while loop</a></li>
+        <li><a href="#flp">flp — for loop</a></li>
+        <li><a href="#brk">brk &amp; cnt</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-label">Declarations</div>
+      <ul class="sidebar-links">
+        <li><a href="#functions">Functions</a></li>
+        <li><a href="#structs">Structs</a></li>
+        <li><a href="#enums">Enums</a></li>
+        <li><a href="#arrays">Arrays</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-label">Built-ins</div>
+      <ul class="sidebar-links">
+        <li><a href="#strings">Strings</a></li>
+        <li><a href="#io">I/O</a></li>
+        <li><a href="#add">File Inclusion</a></li>
+        <li><a href="#raw">Inline C++ (raw{})</a></li>
+        <li><a href="#keywords">Reserved Keywords</a></li>
+        <li><a href="#pitfalls">Common Pitfalls</a></li>
+      </ul>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="content">
+
+      <div class="page-header">
+        <div class="page-tag">Reference</div>
+        <h1>Language Reference</h1>
+        <p>Complete syntax reference for Eris — types, operators, control flow, functions,
+        structs, enums, arrays, strings, I/O, file inclusion, and inline C++.</p>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="types"></a>
+        <h2>Type System</h2>
+        <p>Every type keyword is <strong>reserved</strong> and cannot be used as a variable, parameter, or function name.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Eris</th><th>C++</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td><code>i</code></td><td><code>int32_t</code></td><td>Default integer</td></tr>
+              <tr><td><code>i8</code></td><td><code>int8_t</code></td><td></td></tr>
+              <tr><td><code>i16</code></td><td><code>int16_t</code></td><td></td></tr>
+              <tr><td><code>i32</code></td><td><code>int32_t</code></td><td>Alias for <code>i</code></td></tr>
+              <tr><td><code>i64</code></td><td><code>int64_t</code></td><td></td></tr>
+              <tr><td><code>u</code></td><td><code>uint32_t</code></td><td>Default unsigned; used for packed colours</td></tr>
+              <tr><td><code>u8</code></td><td><code>uint8_t</code></td><td></td></tr>
+              <tr><td><code>u16</code></td><td><code>uint16_t</code></td><td></td></tr>
+              <tr><td><code>u32</code></td><td><code>uint32_t</code></td><td>Alias for <code>u</code></td></tr>
+              <tr><td><code>u64</code></td><td><code>uint64_t</code></td><td></td></tr>
+              <tr><td><code>f</code></td><td><code>float</code></td><td>32-bit float</td></tr>
+              <tr><td><code>d</code></td><td><code>double</code></td><td>64-bit float</td></tr>
+              <tr><td><code>ld</code></td><td><code>long double</code></td><td>Used throughout the math and vector stdlib</td></tr>
+              <tr><td><code>l</code></td><td><code>long</code></td><td></td></tr>
+              <tr><td><code>ll</code></td><td><code>long long</code></td><td></td></tr>
+              <tr><td><code>b</code></td><td><code>bool</code></td><td></td></tr>
+              <tr><td><code>s</code></td><td><code>std::string</code></td><td></td></tr>
+              <tr><td><code>v</code></td><td><code>void</code></td><td>Return type only</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="variables"></a>
+        <h2>Variables</h2>
+        <p>Type keyword first, then name, then <code>=</code> and an initialiser. There is no <code>auto</code> — types are always explicit.</p>
+        <pre data-lang="eris"><code>i score  = 0;
+f speed  = 1.5;
+b alive  = true;
+s name   = "player";
+u col    = 0xFF8800;
+i64 big  = 1000000000;</code></pre>
+        <div class="callout warn">
+          <div class="callout-title">Avoid type keywords as identifiers</div>
+          <p>Never use <code>b</code>, <code>f</code>, <code>i</code>, <code>s</code>, <code>d</code>, <code>v</code>, or <code>u</code> as variable names. Use <code>ok</code>, <code>freq</code>, <code>idx</code>, <code>msg</code>, <code>dist</code>, <code>vel</code>, <code>col</code> respectively.</p>
+        </div>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="constants"></a>
+        <h2>Constants</h2>
+        <p><code>const</code> emits <code>constexpr</code> and is file-scope only. Numeric and boolean types only.</p>
+        <pre data-lang="eris"><code>const i TILE_SIZE = 32;
+const f GRAVITY   = 9.81;
+const u SKY_COL   = 0x87CEEB;
+const b DEBUG     = false;</code></pre>
+        <div class="callout danger">
+          <div class="callout-title">const s is not valid</div>
+          <p><code>constexpr std::string</code> is not valid C++. For constant strings, use a zero-argument function:</p>
+          <pre data-lang="eris"><code>fn s game_title() { ret "My Game"; }</code></pre>
+        </div>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="arithmetic"></a>
+        <h2>Arithmetic &amp; Assignment</h2>
+        <p><strong>Standard:</strong> <code>+</code> <code>-</code> <code>*</code> <code>/</code> <code>%</code></p>
+        <p><strong>Compound assignment:</strong> <code>+=</code> <code>-=</code> <code>*=</code> <code>/=</code> <code>%=</code> <code>&amp;=</code> <code>|=</code> <code>^=</code> <code>&lt;&lt;=</code> <code>&gt;&gt;=</code></p>
+        <p><strong>Increment / decrement:</strong> <code>++</code> <code>--</code> (both prefix and postfix)</p>
+        <pre data-lang="eris"><code>i k = 0;
+k++;              // 1
+k += 10;          // 11
+k *= 2;           // 22
+f ratio = cast(f) k / 100.0;  // 0.22</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="comparison"></a>
+        <h2>Comparison Operators</h2>
+        <p>The symbols <code>==</code> <code>!=</code> <code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code> are valid only inside <code>raw{}</code> C++ blocks. Use the keyword forms everywhere else.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Eris</th><th>Meaning</th><th>C++ emitted</th></tr></thead>
+            <tbody>
+              <tr><td><code>eq</code></td><td>equal</td><td><code>==</code></td></tr>
+              <tr><td><code>neq</code></td><td>not equal</td><td><code>!=</code></td></tr>
+              <tr><td><code>lt</code></td><td>less than</td><td><code>&lt;</code></td></tr>
+              <tr><td><code>lte</code></td><td>less than or equal</td><td><code>&lt;=</code></td></tr>
+              <tr><td><code>gt</code></td><td>greater than</td><td><code>&gt;</code></td></tr>
+              <tr><td><code>gte</code></td><td>greater than or equal</td><td><code>&gt;=</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <pre data-lang="eris"><code>chk (hp lte 0)  { die(); }
+chk (score gt best) { best = score; }</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="logical"></a>
+        <h2>Logical Operators</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Eris</th><th>C++</th><th>Also valid</th></tr></thead>
+            <tbody>
+              <tr><td><code>and</code></td><td><code>&amp;&amp;</code></td><td><code>&amp;&amp;</code> also works</td></tr>
+              <tr><td><code>or</code></td><td><code>||</code></td><td><code>||</code> also works</td></tr>
+              <tr><td><code>not</code></td><td><code>!</code></td><td><code>!</code> also works</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <pre data-lang="eris"><code>chk (alive and hp gt 0) { act(); }
+chk (not paused or cutscene) { update(); }</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="bitwise"></a>
+        <h2>Bitwise Operators</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Eris</th><th>C++</th><th>Note</th></tr></thead>
+            <tbody>
+              <tr><td><code>bnd</code></td><td><code>&amp;</code></td><td>Bitwise AND</td></tr>
+              <tr><td><code>bor</code></td><td><code>|</code></td><td>Bitwise OR. A bare <code>|</code> is a syntax error</td></tr>
+              <tr><td><code>bxor</code></td><td><code>^</code></td><td>Bitwise XOR</td></tr>
+              <tr><td><code>bnot</code></td><td><code>~</code></td><td>Bitwise NOT</td></tr>
+              <tr><td><code>shl</code></td><td><code>&lt;&lt;</code></td><td>Left shift</td></tr>
+              <tr><td><code>shr</code></td><td><code>&gt;&gt;</code></td><td>Right shift</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <pre data-lang="eris"><code>u flags = 0;
+flags = flags bor 0x04;          // set bit 2
+b has  = (flags bnd 0x04) neq 0; // test bit 2
+i mask = 0xFF00 bnd val;
+i hi   = val shr 8;</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="casting"></a>
+        <h2>Type Casting</h2>
+        <p><code>cast(type)</code> emits a C-style cast. It truncates — it does not round.</p>
+        <pre data-lang="eris"><code>i n     = cast(i) 3.9;                    // → 3  (truncates)
+i nr    = cast(i) round(3.9);             // → 4  (rounds first)
+f ratio = cast(f) count / cast(f) total;
+u px    = cast(u) packed;
+i byte  = cast(i) some_u8;</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="chk"></a>
+        <h2>chk / el</h2>
+        <p><code>chk</code> is <code>if</code>. <code>el</code> is <code>else</code>. Braces are always required.</p>
+        <pre data-lang="eris"><code>chk (hp lt 20) {
+    heal();
+} el {
+    attack();
+}
+
+chk (state eq 0) {
+    run_menu();
+} el chk (state eq 1) {
+    run_game();
+} el {
+    run_credits();
+}</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="match"></a>
+        <h2>match / case</h2>
+        <p>Integer match compiles to a C++ <code>switch</code> with an implicit <code>break</code> after each block. String match compiles to an <code>if</code>/<code>else if</code> chain. An <code>el</code> block is the default.</p>
+        <pre data-lang="eris"><code>// Integer match
+match (dir) {
+    case 0 { move_up(); }
+    case 1 { move_down(); }
+    case 2 { move_left(); }
+    el     { stop(); }
+}
+
+// String match
+match (cmd) {
+    case "fire" { shoot(); }
+    case "jump" { jump(); }
+    el          { out "unknown command"; }
+}
+
+// Fall-through (no braces on case)
+match (tier) {
+    case 3
+    case 2
+    case 1 { out "valid"; }
+    el     { out "invalid"; }
+}</code></pre>
+        <p><code>brk</code> inside a <code>case</code> is an explicit break. An integer <code>case</code> with no braces falls through to the next.</p>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="lp"></a>
+        <h2>lp — while loop</h2>
+        <pre data-lang="eris"><code>lp (win_is_open()) { update(); render(); }
+
+i k = 0;
+lp (k lt 10) {
+    process(k);
+    k++;
+}
+
+lp (true) {
+    chk (done) { brk; }
+    process();
+}</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="flp"></a>
+        <h2>flp — for loop</h2>
+        <pre data-lang="eris"><code>flp (i k = 0; k lt 10; k++) { process(k); }
+
+flp (i x = 0; x lt grid_w; x += tile_size) {
+    draw_vline(x, 0, grid_h, COL_GRAY);
+}
+
+// Counting down
+flp (i j = arr_size(bullets) - 1; j gte 0; j--) {
+    chk (bullets[j].dead) { arr_remove(bullets, j); }
+}</code></pre>
+        <p>The increment slot accepts any assignment expression: <code>++</code>, <code>--</code>, <code>+=</code>, <code>-=</code>, <code>*=</code>, <code>/=</code>, <code>%=</code>, or plain assignment.</p>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="brk"></a>
+        <h2>brk &amp; cnt</h2>
+        <p><code>brk</code> breaks out of the current loop or <code>match</code> case. <code>cnt</code> continues to the next loop iteration.</p>
+        <div class="callout danger">
+          <div class="callout-title">cnt is reserved — never use as a variable</div>
+          <p><code>cnt</code> means <code>continue</code>. Use <code>count</code>, <code>num</code>, <code>total</code>, or <code>nk</code> for counter variables.</p>
+        </div>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="functions"></a>
+        <h2>Functions</h2>
+        <pre data-lang="eris"><code>fn i add(i xv, i yv)   { ret xv + yv; }
+fn b is_dead(i hp)     { ret hp lte 0; }
+fn v log_val(i n)      { out n; }</code></pre>
+        <p>
+          All functions are forward-declared automatically — call order within a file does not matter.
+          Functions compile above <code>int main()</code> and <strong>cannot see top-level variables</strong>.
+        </p>
+
+        <h3>Reference Parameters</h3>
+        <pre data-lang="eris"><code>fn v swap(i& av, i& bv) {
+    i tmp = av;
+    av = bv;
+    bv = tmp;
+}</code></pre>
+
+        <h3>Array Parameters</h3>
+        <pre data-lang="eris"><code>fn v scale_all(i[]& data, i factor) {
+    i k = 0;
+    lp (k lt arr_size(data)) { data[k] *= factor; k++; }
+}</code></pre>
+
+        <h3>Returning Custom Types</h3>
+        <pre data-lang="eris"><code>fn Vec2 midpoint(Vec2 av, Vec2 bv) {
+    ret v2((av.x + bv.x) * 0.5, (av.y + bv.y) * 0.5);
+}
+
+fn Bullet bullet_make(f xv, f yv, f vx, f vy) {
+    Bullet bul;
+    bul.xv = xv;  bul.yv = yv;
+    bul.vx = vx;  bul.vy = vy;
+    bul.alive = true;
+    ret bul;
+}</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="structs"></a>
+        <h2>Structs</h2>
+        <p>Declared with <code>str</code>. <code>str</code> is a reserved keyword. Structs have no constructors. Fields are accessed with <code>.</code>.</p>
+        <pre data-lang="eris"><code>str Bullet {
+    f xv;
+    f yv;
+    f vx;
+    f vy;
+    b alive;
+};
+
+str Enemy {
+    f xv;
+    f yv;
+    i hp;
+    i kind;
+};</code></pre>
+        <pre data-lang="eris"><code>Bullet[] bullets;
+arr_push(bullets, bullet_make(px, py, vx, vy));
+
+flp (i k = 0; k lt arr_size(bullets); k++) {
+    bullets[k].xv += bullets[k].vx * dt;
+    bullets[k].yv += bullets[k].vy * dt;
+}</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="enums"></a>
+        <h2>Enums</h2>
+        <p>Declared with <code>en</code>. Member access uses <code>EnumName.MEMBER</code>; emits <code>EnumName::MEMBER</code> in C++. All values are <code>int32_t</code>.</p>
+        <pre data-lang="eris"><code>en State {
+    ST_MENU = 0,
+    ST_PLAY = 1,
+    ST_OVER = 2
+};
+
+en Dir {
+    DIR_UP = 0, DIR_DOWN = 1,
+    DIR_LEFT = 2, DIR_RIGHT = 3
+};</code></pre>
+        <pre data-lang="eris"><code>i cur = State.ST_MENU;
+
+match (cur) {
+    case State.ST_MENU { draw_menu(); }
+    case State.ST_PLAY { draw_game(); }
+    case State.ST_OVER { draw_over(); }
+}</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="arrays"></a>
+        <h2>Arrays</h2>
+
+        <h3>Fixed-Size</h3>
+        <p>Emits a C-style array. Size must be a compile-time constant.</p>
+        <pre data-lang="eris"><code>i[10] scores;
+f[3]  rgb;
+scores[0] = 100;</code></pre>
+
+        <h3>Dynamic</h3>
+        <p>Type followed by <code>[]</code> declares a <code>std::vector</code>.</p>
+        <pre data-lang="eris"><code>u[] pixels;
+i[] path;
+Bullet[] bullets;
+Vec2[] waypoints;</code></pre>
+
+        <h3>Array Built-ins</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td><code>arr_push(a, v)</code></td><td><code>v</code></td><td>Append</td></tr>
+              <tr><td><code>arr_pop(a)</code></td><td><code>v</code></td><td>Remove last</td></tr>
+              <tr><td><code>arr_size(a)</code></td><td><code>i</code></td><td>Element count</td></tr>
+              <tr><td><code>arr_empty(a)</code></td><td><code>b</code></td><td>True if empty</td></tr>
+              <tr><td><code>arr_front(a)</code></td><td>ref</td><td>First element</td></tr>
+              <tr><td><code>arr_back(a)</code></td><td>ref</td><td>Last element</td></tr>
+              <tr><td><code>arr_clear(a)</code></td><td><code>v</code></td><td>Remove all</td></tr>
+              <tr><td><code>arr_resize(a, n)</code></td><td><code>v</code></td><td>Resize to n</td></tr>
+              <tr><td><code>arr_reserve(a, n)</code></td><td><code>v</code></td><td>Reserve capacity</td></tr>
+              <tr><td><code>arr_insert(a, idx, v)</code></td><td><code>v</code></td><td>Insert at index</td></tr>
+              <tr><td><code>arr_remove(a, idx)</code></td><td><code>v</code></td><td>Remove at index</td></tr>
+              <tr><td><code>arr_fill(a, n, v)</code></td><td><code>v</code></td><td>Assign n copies of v</td></tr>
+              <tr><td><code>arr_sort(a)</code></td><td><code>v</code></td><td>Sort ascending</td></tr>
+              <tr><td><code>arr_rev(a)</code></td><td><code>v</code></td><td>Reverse in place</td></tr>
+              <tr><td><code>arr_contains(a, v)</code></td><td><code>b</code></td><td>True if v is present</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="strings"></a>
+        <h2>Strings</h2>
+        <p>All string operations are free functions — there is no method syntax. Concatenation uses <code>+=</code>.</p>
+        <pre data-lang="eris"><code>s msg = "Score: ";
+msg += fmt(score);     // fmt(n) → integer to string
+out msg;
+
+i nv = num("42");      // → 42
+f fv = numf("3.14");   // → 3.14
+i av = ord("A");       // → 65
+s cv = chr(65);        // → "A"</code></pre>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Function</th><th>Returns</th><th>Description</th></tr></thead>
+            <tbody>
+              <tr><td><code>len(sv)</code></td><td><code>i</code></td><td>String length</td></tr>
+              <tr><td><code>substr(sv, start, n)</code></td><td><code>s</code></td><td>Extract substring</td></tr>
+              <tr><td><code>find(sv, sub)</code></td><td><code>i</code></td><td>First occurrence index, or -1</td></tr>
+              <tr><td><code>ord(sv)</code></td><td><code>i</code></td><td>ASCII value of first character</td></tr>
+              <tr><td><code>chr(n)</code></td><td><code>s</code></td><td>Single-character string from ASCII code</td></tr>
+              <tr><td><code>fmt(n)</code></td><td><code>s</code></td><td>Integer to decimal string</td></tr>
+              <tr><td><code>num(sv)</code></td><td><code>i</code></td><td>Parse string to integer</td></tr>
+              <tr><td><code>numf(sv)</code></td><td><code>f</code></td><td>Parse string to float</td></tr>
+              <tr><td><code>numd(sv)</code></td><td><code>d</code></td><td>Parse string to double</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="io"></a>
+        <h2>I/O</h2>
+        <p><code>out</code> prints to stdout followed by a newline. Multiple comma-separated values print on the same line.</p>
+        <pre data-lang="eris"><code>out "hello";
+out score;
+out "x=", xv, " y=", yv;</code></pre>
+        <p><code>in</code> reads whitespace-delimited input from stdin into an existing variable.</p>
+        <pre data-lang="eris"><code>s name;  in name;
+i nv;    in nv;
+f fv;    in fv;</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="add"></a>
+        <h2>File Inclusion — add</h2>
+        <p>Processed at parse time. The file is inlined into the same translation unit.</p>
+        <pre data-lang="eris"><code>add "mylib.ers";
+add "entities/bullet.ers";
+add "bignum.ersl";          // .ersl library  -  must have ns block</code></pre>
+        <div class="callout danger">
+          <div class="callout-title">No include guards</div>
+          <p>Each <code>add</code> inlines the file unconditionally. Every <code>.ers</code> file must be added exactly once. The stdlib and game library are injected automatically — never <code>add</code> them manually.</p>
+        </div>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="raw"></a>
+        <h2>Inline C++ — raw{}</h2>
+        <p><code>raw{}</code> embeds verbatim C++ into the generated output, placed before <code>int main()</code>. Everything defined inside is globally visible to Eris code.</p>
+        <pre data-lang="eris"><code>raw {
+    static int32_t g_hp    = 100;
+    static int32_t g_maxhp = 100;
+
+    void    hp_set(int32_t v) { g_hp = v; }
+    int32_t hp_get()          { return g_hp; }
+    float   hp_frac()         { return (float)g_hp / (float)g_maxhp; }
+}
+
+fn v damage(i amount) { hp_set(hp_get() - amount); }
+fn b dead()           { ret hp_get() lte 0; }</code></pre>
+
+        <h3>@eris_link Pragma</h3>
+        <p>Scanned from the generated C++ — appends <code>-l&lt;lib&gt;</code> to the link command.</p>
+        <pre data-lang="eris"><code>raw {
+    // @eris_link X11
+    #include &lt;X11/Xlib.h&gt;
+}</code></pre>
+
+        <h3>@eris_cflag Pragma</h3>
+        <p>Appends an arbitrary compiler flag.</p>
+        <pre data-lang="eris"><code>raw {
+    // @eris_cflag -I/usr/include/freetype2
+    #include &lt;ft2build.h&gt;
+}</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="keywords"></a>
+        <h2>Reserved Keywords</h2>
+
+        <h3>Type keywords</h3>
+        <ul class="pill-list">
+          <li>b</li><li>d</li><li>f</li><li>i</li><li>i8</li><li>i16</li><li>i32</li><li>i64</li>
+          <li>l</li><li>ld</li><li>ll</li><li>s</li><li>str</li><li>u</li><li>u8</li><li>u16</li>
+          <li>u32</li><li>u64</li><li>v</li>
+        </ul>
+
+        <h3>Statement &amp; declaration keywords</h3>
+        <ul class="pill-list">
+          <li>add</li><li>brk</li><li>case</li><li>cast</li><li>chk</li><li>cnt</li><li>const</li>
+          <li>el</li><li>en</li><li>flp</li><li>fn</li><li>in</li><li>lp</li><li>match</li>
+          <li>out</li><li>raw</li><li>ret</li>
+        </ul>
+
+        <h3>Operator keywords</h3>
+        <ul class="pill-list">
+          <li>and</li><li>bnd</li><li>bnot</li><li>bor</li><li>bxor</li><li>eq</li><li>gt</li>
+          <li>gte</li><li>lt</li><li>lte</li><li>neq</li><li>not</li><li>or</li><li>shl</li><li>shr</li>
+        </ul>
+
+        <h3>Literals</h3>
+        <ul class="pill-list"><li>false</li><li>nil</li><li>true</li></ul>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="pitfalls"></a>
+        <h2>Common Pitfalls</h2>
+
+        <div class="callout warn">
+          <div class="callout-title">Functions cannot see top-level variables</div>
+          <p>Top-level variables land inside <code>int main()</code> and are invisible to all <code>fn</code> functions. All shared mutable state must be declared in <code>raw{}</code> as C++ <code>static</code> variables with getter/setter functions.</p>
+        </div>
+
+        <div class="callout warn">
+          <div class="callout-title">cast(i) truncates, not rounds</div>
+          <p><code>cast(i) 3.9</code> → <code>3</code>. Use <code>cast(i) round(x)</code> for nearest-integer.</p>
+        </div>
+
+        <div class="callout warn">
+          <div class="callout-title">cnt is continue, not a counter</div>
+          <p>Use <code>count</code>, <code>num</code>, <code>nk</code>, or <code>total</code> as loop counter names.</p>
+        </div>
+
+        <div class="callout warn">
+          <div class="callout-title">gt is "greater than", not "game type"</div>
+          <p>Common conflicts: <code>gt</code> → use <code>gtype</code>; <code>or</code> → use <code>orig</code>; <code>in</code> → use <code>inp</code>; <code>and</code> → use <code>anim</code>.</p>
+        </div>
+
+        <div class="callout danger">
+          <div class="callout-title">Math function name collision</div>
+          <p><code>sin</code> <code>cos</code> <code>sqrt</code> <code>floor</code> <code>ceil</code> <code>round</code> <code>clamp</code> <code>min</code> <code>max</code> <code>log</code> <code>exp</code> <code>pow</code> <code>lerp</code> and others are global <code>inline</code> functions. Declaring an Eris <code>fn</code> with the same name causes a C++ redefinition error. Prefix your function.</p>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<script>
+const links = document.querySelectorAll('.sidebar-links a');
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      const id = e.target.id;
+      links.forEach(l => { l.classList.toggle('active', l.getAttribute('href') === '#' + id); });
+    }
+  });
+}, { rootMargin: '-20% 0px -70% 0px' });
+document.querySelectorAll('.section-anchor').forEach(a => observer.observe(a));
+</script>
+</body>
+</html>

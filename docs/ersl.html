@@ -1,0 +1,1058 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Eris — Eris Libraries (.ersl)</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav class="topnav">
+  <div class="topnav-inner">
+    <a href="index.html" class="nav-logo">
+      <div class="nav-logo-mark">E</div>
+      <span class="nav-logo-text">Eris</span>
+    </a>
+    <ul class="nav-links">
+      <li><a href="index.html">Getting Started</a></li>
+      <li><a href="language.html">Language</a></li>
+      <li><a href="stdlib.html">Standard Library</a></li>
+      <li><a href="gamelib.html">Game Library</a></li>
+      <li><a href="ersl.html" class="active">Eris Libraries</a></li>
+      <li><a href="advanced.html">Advanced</a></li>
+      <li><a href="examples.html">Examples</a></li>
+    </ul>
+    <span class="nav-version">v1.0</span>
+  </div>
+</nav>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-group">
+      <div class="sidebar-label">Overview</div>
+      <ul class="sidebar-links">
+        <li><a href="#what-is-ersl">What is .ersl?</a></li>
+        <li><a href="#how-it-works">How It Works</a></li>
+        <li><a href="#ns-keyword">The ns Keyword</a></li>
+        <li><a href="#file-structure">File Structure</a></li>
+        <li><a href="#calling-convention">Calling Convention</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-label">Contents</div>
+      <ul class="sidebar-links">
+        <li><a href="#allowed-constructs">Allowed Constructs</a></li>
+        <li><a href="#shared-state">Shared Mutable State</a></li>
+        <li><a href="#custom-types">Custom Types in raw{}</a></li>
+        <li><a href="#enums-in-ns">Enums in Libraries</a></li>
+        <li><a href="#structs-in-ns">Structs in Libraries</a></li>
+        <li><a href="#link-pragmas">Link Pragmas</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-label">Examples</div>
+      <ul class="sidebar-links">
+        <li><a href="#example-counter">Simple Counter</a></li>
+        <li><a href="#example-cooldowns">Cooldown Manager</a></li>
+        <li><a href="#example-bignum">BigNum (idle games)</a></li>
+        <li><a href="#example-trail">Trail Renderer</a></li>
+      </ul>
+    </div>
+    <div class="sidebar-group">
+      <div class="sidebar-label">Reference</div>
+      <ul class="sidebar-links">
+        <li><a href="#patterns">Common Patterns</a></li>
+        <li><a href="#generated-output">Generated Output</a></li>
+        <li><a href="#pitfalls">Pitfalls</a></li>
+      </ul>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="content">
+
+      <div class="page-header">
+        <div class="page-tag">Eris Libraries</div>
+        <h1>Eris Libraries <span style="font-size:0.55em;color:var(--text-muted);font-weight:400;">(.ersl)</span></h1>
+        <p>
+          Create, distribute, and consume reusable Eris library packages. <code>.ersl</code> files
+          wrap their code in a namespace block, isolating their symbols behind a clean prefix
+          accessible from any Eris program with a single <code>add</code> statement.
+        </p>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="what-is-ersl"></a>
+        <h2>What is .ersl?</h2>
+        <p>
+          An <code>.ersl</code> file is a regular Eris source file with one structural rule:
+          its entire content must be wrapped in a <strong>namespace block</strong> using the
+          <code>ns</code> keyword. This causes the compiler to emit all of the library's
+          declarations inside a C++ <code>namespace</code>, isolating them from the rest of
+          the program and preventing name collisions between libraries.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th></th><th><code>.ers</code> (plain file)</th><th><code>.ersl</code> (library)</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Namespace</strong></td><td>None — all globals are file-global</td><td>Wrapped in a C++ <code>namespace</code></td></tr>
+              <tr><td><strong>Access syntax</strong></td><td>Bare function name: <code>do_thing()</code></td><td>Prefixed: <code>Lib.do_thing()</code></td></tr>
+              <tr><td><strong>Collision safety</strong></td><td>Collisions possible with user code</td><td>Namespace prevents name clashes</td></tr>
+              <tr><td><strong>Distribution</strong></td><td>No convention</td><td>Self-describing package with a declared name</td></tr>
+              <tr><td><strong>Required structure</strong></td><td>None</td><td>Must start with <code>ns Name { ... }</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout info">
+          <div class="callout-title">When to use .ersl vs .ers</div>
+          <p>Use <code>.ersl</code> for anything you intend to share, reuse across projects, or keep isolated. Use plain <code>.ers</code> for project-specific code that freely shares state with the rest of your program.</p>
+        </div>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="how-it-works"></a>
+        <h2>How It Works</h2>
+        <p>When the parser encounters <code>add "mylib.ersl"</code>, it detects the <code>.ersl</code> extension and applies a special loading path distinct from normal <code>.ers</code> file inclusion:</p>
+
+        <ol class="steps">
+          <li>
+            <div class="step-num">1</div>
+            <div class="step-content">
+              <h4>Validate the namespace wrapper</h4>
+              <p>The parser lexes the file quietly and checks that the first meaningful token is the identifier <code>ns</code>. If it is not, the file is skipped entirely with a warning printed to stderr:</p>
+              <pre data-lang="bash"><code>Warning: mylib.ersl has no namespace block  -  skipped.</code></pre>
+            </div>
+          </li>
+          <li>
+            <div class="step-num">2</div>
+            <div class="step-content">
+              <h4>Extract the namespace name and inner source</h4>
+              <p>The parser reads the namespace name from immediately after <code>ns</code>, then finds the matching outer braces and strips them, leaving only the inner source text.</p>
+            </div>
+          </li>
+          <li>
+            <div class="step-num">3</div>
+            <div class="step-content">
+              <h4>Parse the inner content as normal Eris</h4>
+              <p>The stripped source is parsed exactly as a regular <code>.ers</code> file. All <code>raw{}</code>, <code>en</code>, <code>const</code>, <code>str</code>, and <code>fn</code> declarations are processed normally, including enum registration.</p>
+            </div>
+          </li>
+          <li>
+            <div class="step-num">4</div>
+            <div class="step-content">
+              <h4>Register the namespace name</h4>
+              <p>The namespace name is added to the parser's <code>knownNamespaces</code> set. From this point on, any expression of the form <code>Name.something</code> in calling code is translated to <code>Name::something</code> in the emitted C++.</p>
+            </div>
+          </li>
+          <li>
+            <div class="step-num">5</div>
+            <div class="step-content">
+              <h4>Emit a wrapped namespace block</h4>
+              <p>All compiled globals are stored in a <code>NamespaceWrapNode</code> that emits <code>namespace Name { ... }</code> into the generated <code>.cpp</code>, placed before <code>int main()</code> in the standard output order — after the stdlib and game library, but before user code.</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="ns-keyword"></a>
+        <h2>The ns Keyword</h2>
+        <p>
+          <code>ns</code> is <strong>not a reserved keyword</strong> in Eris. It does not appear
+          in the lexer's keyword table and carries no special meaning during normal parsing of
+          <code>.ers</code> files. You can freely use <code>ns</code> as a variable or function
+          name in regular code without any issue.
+        </p>
+        <p>
+          Its special behaviour activates exclusively when the parser is loading a
+          <code>.ersl</code> file and finds <code>ns</code> as the first token. Outside of
+          that specific check, <code>ns</code> is an ordinary identifier.
+        </p>
+
+        <h3>Syntax</h3>
+        <pre data-lang="eris"><code>ns MyLibraryName {
+    // All library declarations go here.
+    // raw{}, en, const, str, fn  -  all are valid.
+}</code></pre>
+
+        <div class="callout warn">
+          <div class="callout-title">ns must be the outermost and only top-level construct</div>
+          <p>There must be no code before the <code>ns</code> token in the file. The namespace block must encompass every declaration. You cannot have content both inside and outside <code>ns { }</code> in the same <code>.ersl</code> file.</p>
+        </div>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="file-structure"></a>
+        <h2>File Structure</h2>
+        <p>
+          The filename and the namespace name do not need to match, but convention is to keep
+          them consistent. The extension must be exactly <code>.ersl</code>.
+        </p>
+        <pre data-lang="eris"><code>// mylib.ersl
+ns MyLib {
+
+// 1. raw{} first  -  C++ includes, static storage, helper functions
+raw {
+    #include &lt;cstdint&gt;
+    static int32_t g_state = 0;
+
+    void  ml_set(int32_t v) { g_state = v; }
+    int32_t ml_get()        { return g_state; }
+}
+
+// 2. Enums
+en MyLibMode {
+    ML_OFF = 0,
+    ML_ON  = 1
+};
+
+// 3. Constants
+const i ML_VERSION = 1;
+
+// 4. Structs
+str MyLibData {
+    i val;
+    b active;
+};
+
+// 5. Functions
+fn v  init(i start_val) { ml_set(start_val); }
+fn i  get_val()         { ret ml_get(); }
+fn v  set_val(i n)      { ml_set(n); }
+fn b  is_active()       { ret ml_get() neq 0; }
+
+}</code></pre>
+
+        <p>The generated C++ output order inside the namespace mirrors the overall Eris output order: <code>raw{}</code> first, then enums, then constants, then structs, then function prototypes, then function bodies.</p>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="calling-convention"></a>
+        <h2>Calling Convention</h2>
+        <p>Once a library is added, its symbols are accessed with dot notation. The parser recognises the registered namespace name and translates <code>Name.x</code> to <code>Name::x</code> in C++.</p>
+
+        <pre data-lang="eris"><code>add "mylib.ersl";
+
+MyLib.init(10);
+MyLib.set_val(42);
+i val = MyLib.get_val();    // 42
+out MyLib.is_active();      // true
+out MyLib.ML_VERSION;       // 1</code></pre>
+
+        <h3>Enums</h3>
+        <p>Enum types defined inside a library are registered with the parser and accessible in calling code by their bare name. Members still use the standard <code>EnumName.MEMBER</code> dot syntax:</p>
+        <pre data-lang="eris"><code>add "mylib.ersl";
+
+i mode = MyLibMode.ML_ON;
+
+match (mode) {
+    case MyLibMode.ML_ON  { MyLib.set_val(1); }
+    case MyLibMode.ML_OFF { MyLib.set_val(0); }
+}</code></pre>
+
+        <h3>Custom struct types</h3>
+        <p>Struct types — whether declared with <code>str</code> or defined in <code>raw{}</code> — are referenced by their bare name in Eris calling code. No namespace prefix is needed on the type itself:</p>
+        <pre data-lang="eris"><code>add "mylib.ersl";
+
+MyLibData obj;
+obj.val    = 99;
+obj.active = true;</code></pre>
+
+        <h3>Constants</h3>
+        <pre data-lang="eris"><code>add "mylib.ersl";
+
+const i MY_CAP = MyLib.ML_VERSION * 100;   // → MyLib::ML_VERSION * 100</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="allowed-constructs"></a>
+        <h2>Allowed Constructs</h2>
+        <p>Everything valid at the top level of a regular <code>.ers</code> file is also valid inside an <code>ns { }</code> block:</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Construct</th><th>Keyword</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td>Inline C++</td><td><code>raw{}</code></td><td>Output first in the namespace block. Use for C++ structs, <code>#include</code>, and <code>static</code> globals.</td></tr>
+              <tr><td>Enum declaration</td><td><code>en</code></td><td>Registered with the parser. Accessible by bare name in calling code.</td></tr>
+              <tr><td>Compile-time constant</td><td><code>const</code></td><td>Emits <code>constexpr</code> scoped inside the namespace.</td></tr>
+              <tr><td>Struct declaration</td><td><code>str</code></td><td>Scoped to the namespace in C++; accessed by bare type name in Eris.</td></tr>
+              <tr><td>Function declaration</td><td><code>fn</code></td><td>Full Eris functions. All parameter and return types are supported including custom types, arrays, and references.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout danger">
+          <div class="callout-title">Executable top-level statements are silently dropped</div>
+          <p>Assignments, function calls, and loops at the top level of an <code>.ersl</code> file — outside any <code>fn</code> body — are parsed as if they belong to an internal <code>int main()</code> that is never emitted. They will have no effect. All side-effectful initialisation must be done via an explicit <code>init()</code> function called from the host program.</p>
+        </div>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="shared-state"></a>
+        <h2>Shared Mutable State</h2>
+        <p>
+          The same rule that applies in regular Eris applies inside libraries: <code>fn</code>
+          bodies cannot see variables declared at the top level of the namespace, because those
+          variables would land in <code>int main()</code> of the library's internal parse run.
+          All shared state must be declared inside a <code>raw{}</code> block as C++
+          <code>static</code> variables, with getter and setter functions to expose them.
+        </p>
+
+        <pre data-lang="eris"><code>// wallet.ersl
+ns Wallet {
+
+raw {
+    static double g_coins  = 0.0;
+    static double g_income = 1.0;    // per second
+
+    void   w_add(double n)  { g_coins += n; }
+    void   w_spend(double n){ if (g_coins >= n) g_coins -= n; }
+    bool   w_can(double n)  { return g_coins >= n; }
+    double w_coins()        { return g_coins; }
+    double w_income()       { return g_income; }
+    void   w_set_income(double n) { g_income = n; }
+}
+
+fn v  tick(f dt)         { w_add(w_income() * (double)dt); }
+fn v  spend(d amount)    { w_spend(amount); }
+fn b  afford(d amount)   { ret w_can(amount); }
+fn d  coins()            { ret w_coins(); }
+fn d  income()           { ret w_income(); }
+fn v  set_income(d rate) { w_set_income(rate); }
+fn s  coins_str()        { ret fmt_f(cast(f) w_coins(), 1); }
+
+}</code></pre>
+
+        <pre data-lang="eris"><code>add "wallet.ersl";
+
+Wallet.set_income(5.0);
+
+lp (win_is_open()) {
+    f dt = time_delta();
+    Wallet.tick(dt);
+
+    draw_text(10, 10, "Coins: ", 2, COL_WHITE);
+    draw_text(80, 10, Wallet.coins_str(), 2, COL_YELLOW);
+
+    chk (ui_button(10, 40, 100, 28, "Buy (10)", 1, COL_DKGRAY, COL_GRAY, COL_WHITE)) {
+        chk (Wallet.afford(10.0)) {
+            Wallet.spend(10.0);
+            Wallet.set_income(Wallet.income() * 1.1);
+        }
+    }
+}</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="custom-types"></a>
+        <h2>Custom Types in raw{}</h2>
+        <p>
+          C++ structs and type aliases defined in a library's <code>raw{}</code> block are
+          available to calling Eris code by their bare type name. They are scoped inside the
+          C++ namespace, but the C++ compiler resolves them correctly because they are in scope
+          at the point of use.
+        </p>
+
+        <pre data-lang="eris"><code>// color_ex.ersl
+ns ColorEx {
+
+raw {
+    struct HSVA { float h = 0, s = 0, v = 1, a = 1; };
+
+    HSVA hsva_make(float h, float s, float v, float a) { return {h,s,v,a}; }
+
+    HSVA hsva_lerp(HSVA av, HSVA bv, float t) {
+        return {
+            av.h + (bv.h - av.h) * t,
+            av.s + (bv.s - av.s) * t,
+            av.v + (bv.v - av.v) * t,
+            av.a + (bv.a - av.a) * t
+        };
+    }
+
+    uint32_t hsva_to_rgb(HSVA c) {
+        // standard HSV → RGB conversion
+        float r=c.v, g=c.v, b=c.v;
+        if (c.s > 0.0f) {
+            float h = c.h / 60.0f;
+            int   i = (int)h;
+            float f = h - i, p = c.v*(1-c.s), q = c.v*(1-c.s*f), tv = c.v*(1-c.s*(1-f));
+            switch (i%6) {
+                case 0: r=c.v; g=tv;  b=p;   break;
+                case 1: r=q;   g=c.v; b=p;   break;
+                case 2: r=p;   g=c.v; b=tv;  break;
+                case 3: r=p;   g=q;   b=c.v; break;
+                case 4: r=tv;  g=p;   b=c.v; break;
+                case 5: r=c.v; g=p;   b=q;   break;
+            }
+        }
+        return ((uint32_t)(r*255)&lt;&lt;16)|((uint32_t)(g*255)&lt;&lt;8)|(uint32_t)(b*255);
+    }
+}
+
+fn HSVA make(f hv, f sv, f vv, f av) { ret hsva_make(hv, sv, vv, av); }
+fn HSVA lerp(HSVA av, HSVA bv, f tv) { ret hsva_lerp(av, bv, tv); }
+fn u    to_rgb(HSVA cv)              { ret hsva_to_rgb(cv); }
+fn HSVA shift_hue(HSVA cv, f deg)    { cv.h = fmod_manual(cv.h + deg, 360.0); ret cv; }
+
+}</code></pre>
+
+        <pre data-lang="eris"><code>add "color_ex.ersl";
+
+HSVA warm = ColorEx.make(30.0, 0.9, 1.0, 1.0);
+HSVA cool = ColorEx.make(200.0, 0.8, 0.9, 1.0);
+
+// Animate hue over time
+f t = fract(cast(f) time_sec() * 0.5);
+HSVA mid = ColorEx.lerp(warm, cool, t);
+u bg_col = ColorEx.to_rgb(mid);
+draw_clear(bg_col);</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="enums-in-ns"></a>
+        <h2>Enums in Libraries</h2>
+        <p>
+          Enums declared with <code>en</code> inside a library are registered with the parser's
+          known enum set during the library load phase. This means <code>EnumName.MEMBER</code>
+          access works correctly in calling code without any extra setup.
+        </p>
+        <pre data-lang="eris"><code>// terrain.ersl
+ns Terrain {
+
+en TileKind {
+    TILE_EMPTY  = 0,
+    TILE_GROUND = 1,
+    TILE_WATER  = 2,
+    TILE_WALL   = 3,
+    TILE_LAVA   = 4
+};
+
+fn b  is_solid(i kind) {
+    ret kind eq TileKind.TILE_GROUND or kind eq TileKind.TILE_WALL;
+}
+fn b  is_hazard(i kind) {
+    ret kind eq TileKind.TILE_LAVA or kind eq TileKind.TILE_WATER;
+}
+fn u  tile_color(i kind) {
+    match (kind) {
+        case TileKind.TILE_GROUND { ret color_rgb(80,  120, 50);  }
+        case TileKind.TILE_WATER  { ret color_rgb(40,  80,  180); }
+        case TileKind.TILE_WALL   { ret color_rgb(100, 100, 100); }
+        case TileKind.TILE_LAVA   { ret color_rgb(220, 60,  10);  }
+        el                        { ret 0; }
+    }
+}
+
+}</code></pre>
+
+        <pre data-lang="eris"><code>add "terrain.ersl";
+
+tilemap_set(col, row, TileKind.TILE_GROUND);
+
+i kind = tilemap_get(col, row);
+chk (Terrain.is_solid(kind))  { resolve_collision(); }
+chk (Terrain.is_hazard(kind)) { take_damage(10); }
+
+u tc = Terrain.tile_color(kind);
+draw_rect_fill(sx, sy, tw, th, tc);</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="structs-in-ns"></a>
+        <h2>Structs in Libraries</h2>
+        <p>
+          Eris <code>str</code> declarations inside a library work exactly as they do in regular
+          Eris code. Dynamic arrays of library structs work too — just use the bare type name
+          followed by <code>[]</code>.
+        </p>
+        <pre data-lang="eris"><code>// dialogue.ersl
+ns Dialogue {
+
+str Line {
+    s speaker;
+    s text;
+    f  duration;
+};
+
+str Script {
+    Line[] lines;
+    i      current;
+    f      elapsed;
+    b      playing;
+};
+
+fn Script make()                   { Script sc; sc.current = 0; sc.elapsed = 0.0; sc.playing = false; ret sc; }
+fn v      add_line(Script& sc, s sp, s tx, f dur) {
+    Line ln;
+    ln.speaker = sp; ln.text = tx; ln.duration = dur;
+    arr_push(sc.lines, ln);
+}
+fn v      play(Script& sc)         { sc.current = 0; sc.elapsed = 0.0; sc.playing = true; }
+fn b      is_done(Script& sc)      { ret not sc.playing; }
+
+fn v      update(Script& sc, f dt) {
+    chk (not sc.playing) { ret; }
+    sc.elapsed += dt;
+    chk (sc.elapsed gte sc.lines[sc.current].duration) {
+        sc.current++;
+        sc.elapsed = 0.0;
+        chk (sc.current gte arr_size(sc.lines)) {
+            sc.playing = false;
+        }
+    }
+}
+
+fn v      draw(Script& sc, i xv, i yv, i scale) {
+    chk (not sc.playing or arr_empty(sc.lines)) { ret; }
+    Line ln = sc.lines[sc.current];
+    draw_text(xv, yv,              ln.speaker, scale, COL_YELLOW);
+    draw_text(xv, yv + scale * 10, ln.text,    scale, COL_WHITE);
+}
+
+}</code></pre>
+
+        <pre data-lang="eris"><code>add "dialogue.ersl";
+
+Script intro = Dialogue.make();
+Dialogue.add_line(intro, "Guard", "Halt! Who goes there?",  2.5);
+Dialogue.add_line(intro, "Hero",  "Just a traveller...",    2.0);
+Dialogue.add_line(intro, "Guard", "Move along, then.",      1.5);
+Dialogue.play(intro);
+
+lp (win_is_open()) {
+    f dt = time_delta();
+    Dialogue.update(intro, dt);
+    draw_clear(COL_BLACK);
+    Dialogue.draw(intro, 20, 520, 2);
+    chk (Dialogue.is_done(intro)) { out "cutscene finished"; }
+    win_present();
+}</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="link-pragmas"></a>
+        <h2>Link Pragmas in Libraries</h2>
+        <p>
+          Libraries can request linker flags using the same <code>// @eris_link</code> and
+          <code>// @eris_cflag</code> pragmas as regular Eris code. The compiler scans all
+          generated C++ — including namespace blocks — for these comments and applies them
+          to the final link command automatically.
+        </p>
+        <pre data-lang="eris"><code>// sqlite_wrap.ersl
+ns SQLite {
+
+raw {
+    // @eris_link sqlite3
+    #include &lt;sqlite3.h&gt;
+
+    static sqlite3* g_db = nullptr;
+
+    bool   sq_open(const std::string& path) { return sqlite3_open(path.c_str(), &amp;g_db) == SQLITE_OK; }
+    void   sq_close()  { if (g_db) { sqlite3_close(g_db); g_db = nullptr; } }
+    bool   sq_ready()  { return g_db != nullptr; }
+}
+
+fn b  open(s path) { ret sq_open(path); }
+fn v  close_db()   { sq_close(); }
+fn b  ready()      { ret sq_ready(); }
+
+}</code></pre>
+        <p>The calling program specifies no link flags manually — they are inferred from the library:</p>
+        <pre data-lang="bash"><code>./eris game.ers
+# Automatically compiles with: ... -lsqlite3</code></pre>
+        <p>Multiple <code>@eris_link</code> pragmas across multiple libraries all accumulate and are appended to the same link command.</p>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="example-counter"></a>
+        <h2>Example: Simple Counter Library</h2>
+        <p>The minimal <code>.ersl</code> — a named integer counter demonstrating the pattern of <code>raw{}</code> state with <code>fn</code> wrappers.</p>
+        <pre data-lang="eris"><code>// counter.ersl
+ns Counter {
+
+raw {
+    static int32_t g_count = 0;
+}
+
+fn v  inc()              { g_count++; }
+fn v  dec()              { chk (g_count gt 0) { g_count--; } }
+fn v  reset()            { g_count = 0; }
+fn v  set(i n)           { g_count = n; }
+fn i  get()              { ret g_count; }
+fn b  at_least(i n)      { ret g_count gte n; }
+fn s  to_str()           { ret fmt(g_count); }
+
+}</code></pre>
+        <pre data-lang="eris"><code>add "counter.ersl";
+
+Counter.set(5);
+Counter.inc();
+Counter.inc();
+out Counter.to_str();       // "7"
+out Counter.at_least(6);    // true
+Counter.reset();
+out Counter.get();          // 0</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="example-cooldowns"></a>
+        <h2>Example: Named Cooldown Manager</h2>
+        <p>
+          A stateful library that manages named cooldown timers, independent of the built-in
+          16-slot timer pool. Demonstrates C++ arrays-of-structs inside <code>raw{}</code> and
+          string-keyed lookup.
+        </p>
+        <pre data-lang="eris"><code>// cooldowns.ersl
+ns Cooldowns {
+
+const i MAX = 32;
+
+raw {
+    #include &lt;string&gt;
+
+    struct CDSlot {
+        std::string name;
+        float dur     = 0.0f;
+        float elapsed = 0.0f;
+        bool  active  = false;
+    };
+
+    static CDSlot g_slots[32];
+    static int32_t g_n = 0;
+
+    int32_t cd_find(const std::string& nm) {
+        for (int32_t k = 0; k &lt; g_n; k++)
+            if (g_slots[k].name == nm) return k;
+        return -1;
+    }
+    int32_t cd_ensure(const std::string& nm) {
+        int32_t k = cd_find(nm);
+        if (k >= 0) return k;
+        if (g_n >= 32) return -1;
+        k = g_n++;
+        g_slots[k] = {};
+        g_slots[k].name = nm;
+        return k;
+    }
+}
+
+fn v  start(s name, f dur) {
+    i k = cd_ensure(name);
+    chk (k gte 0) {
+        g_slots[k].dur     = dur;
+        g_slots[k].elapsed = 0.0;
+        g_slots[k].active  = true;
+    }
+}
+
+fn v  update(f dt) {
+    flp (i k = 0; k lt g_n; k++) {
+        chk (g_slots[k].active) {
+            g_slots[k].elapsed += dt;
+            chk (g_slots[k].elapsed gte g_slots[k].dur) {
+                g_slots[k].active = false;
+            }
+        }
+    }
+}
+
+fn b  ready(s name) {
+    i k = cd_find(name);
+    chk (k lt 0) { ret true; }
+    ret not g_slots[k].active;
+}
+
+fn f  remaining(s name) {
+    i k = cd_find(name);
+    chk (k lt 0) { ret 0.0; }
+    ret g_slots[k].dur - g_slots[k].elapsed;
+}
+
+fn f  fraction(s name) {
+    i k = cd_find(name);
+    chk (k lt 0) { ret 1.0; }
+    chk (g_slots[k].dur lte 0.0) { ret 1.0; }
+    ret cast(f) clamp(g_slots[k].elapsed / g_slots[k].dur, 0.0, 1.0);
+}
+
+}</code></pre>
+
+        <pre data-lang="eris"><code>add "cooldowns.ersl";
+
+// Per frame
+Cooldowns.update(dt);
+
+chk (input_pressed(Key.KEY_SPACE) and Cooldowns.ready("shoot")) {
+    shoot();
+    Cooldowns.start("shoot", 0.15);
+}
+
+chk (input_pressed(Key.KEY_D) and Cooldowns.ready("dash")) {
+    dash();
+    Cooldowns.start("dash", 1.0);
+}
+
+// Draw bomb cooldown as a bar
+f bomb_frac = Cooldowns.fraction("bomb");
+ui_bar(10, 500, 120, 14, bomb_frac, COL_DKGRAY, COL_ORANGE);</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="example-bignum"></a>
+        <h2>Example: BigNum (Idle Game Numbers)</h2>
+        <p>
+          Arbitrary-scale numbers using a mantissa/exponent representation — perfect for idle
+          games where values grow beyond <code>double</code> range. All the heavy lifting is
+          in <code>raw{}</code>; the <code>fn</code> layer provides clean Eris-friendly wrappers.
+        </p>
+        <pre data-lang="eris"><code>// bignum.ersl
+ns Bignum {
+
+raw {
+    #include &lt;cmath&gt;
+    #include &lt;string&gt;
+    #include &lt;cstdio&gt;
+
+    // mantissa * 10^exponent, mantissa in [1, 10)
+    struct BigNum { double m = 0.0; int64_t e = 0; };
+
+    static BigNum bn_norm(double m, int64_t e) {
+        if (m == 0.0 || !std::isfinite(m)) return {0.0, 0};
+        int adj = (int)std::floor(std::log10(m));
+        e += adj;  m /= std::pow(10.0, (double)adj);
+        if (m >= 10.0) { m /= 10.0; e++; }
+        if (m &lt; 1.0 &amp;&amp; m &gt; 0.0) { m *= 10.0; e--; }
+        return {m, e};
+    }
+
+    BigNum bn_from_d(double v) { return v &lt;= 0.0 ? BigNum{} : bn_norm(v, 0); }
+
+    BigNum bn_add(BigNum a, BigNum b) {
+        if (a.m == 0.0) return b; if (b.m == 0.0) return a;
+        int64_t de = a.e - b.e;
+        if (de &gt; 18) return a; if (de &lt; -18) return b;
+        return bn_norm(a.m * std::pow(10.0, de) + b.m, b.e);
+    }
+
+    BigNum bn_mul(BigNum a, BigNum b) {
+        return (a.m == 0.0 || b.m == 0.0) ? BigNum{} : bn_norm(a.m * b.m, a.e + b.e);
+    }
+
+    int bn_cmp(BigNum a, BigNum b) {
+        if (a.m == 0.0 &amp;&amp; b.m == 0.0) return 0;
+        if (a.m == 0.0) return -1; if (b.m == 0.0) return 1;
+        if (a.e != b.e) return a.e &gt; b.e ? 1 : -1;
+        return a.m &gt; b.m ? 1 : a.m &lt; b.m ? -1 : 0;
+    }
+
+    std::string bn_fmt(BigNum a) {
+        if (a.m == 0.0) return "0";
+        static const char* sfx[] = {"","K","M","B","T"};
+        int64_t tier = a.e / 3, rem = a.e % 3;
+        double  disp = a.m * std::pow(10.0, (double)rem);
+        char buf[64];
+        if (tier &lt; 5) {
+            if (tier == 0) std::snprintf(buf, sizeof(buf), "%lld", (long long)disp);
+            else if (disp &gt;= 100) std::snprintf(buf, sizeof(buf), "%.0f%s", disp, sfx[tier]);
+            else if (disp &gt;= 10)  std::snprintf(buf, sizeof(buf), "%.1f%s", disp, sfx[tier]);
+            else                   std::snprintf(buf, sizeof(buf), "%.2f%s", disp, sfx[tier]);
+        } else {
+            std::snprintf(buf, sizeof(buf), "%.3fe+%lld", disp, (long long)a.e);
+        }
+        return std::string(buf);
+    }
+
+    std::string bn_save(BigNum a) {
+        char buf[64]; std::snprintf(buf, sizeof(buf), "%.17g %lld", a.m, (long long)a.e);
+        return std::string(buf);
+    }
+    BigNum bn_load(const std::string& sv) {
+        double m = 0.0; long long e = 0;
+        if (std::sscanf(sv.c_str(), "%lf %lld", &amp;m, &amp;e) == 2) return bn_norm(m, (int64_t)e);
+        return {};
+    }
+}
+
+fn BigNum zero()                        { BigNum r; r.m=0.0; r.e=0; ret r; }
+fn BigNum one()                         { BigNum r; r.m=1.0; r.e=0; ret r; }
+fn BigNum from(d vv)                    { ret bn_from_d(vv); }
+
+fn BigNum add_n(BigNum av, BigNum bv)   { ret bn_add(av, bv); }
+fn BigNum mul_n(BigNum av, BigNum bv)   { ret bn_mul(av, bv); }
+
+fn b      gt_n(BigNum av, BigNum bv)    { ret bn_cmp(av, bv) gt 0; }
+fn b      lt_n(BigNum av, BigNum bv)    { ret bn_cmp(av, bv) lt 0; }
+fn b      eq_n(BigNum av, BigNum bv)    { ret bn_cmp(av, bv) eq 0; }
+fn b      is_zero(BigNum av)            { ret av.m eq 0.0; }
+
+fn s      str(BigNum av)                { ret bn_fmt(av); }
+fn s      save(BigNum av)               { ret bn_save(av); }
+fn BigNum load(s sv)                    { ret bn_load(sv); }
+
+}</code></pre>
+
+        <pre data-lang="eris"><code>add "bignum.ersl";
+
+BigNum coins   = Bignum.from(0.0);
+BigNum per_sec = Bignum.from(1.0);
+
+lp (win_is_open()) {
+    f dt = time_delta();
+    BigNum earned = Bignum.mul_n(per_sec, Bignum.from(cast(d) dt));
+    coins = Bignum.add_n(coins, earned);
+
+    draw_clear(COL_BLACK);
+    draw_text(10, 10, "Coins:", 2, COL_WHITE);
+    draw_text(88, 10, Bignum.str(coins), 2, COL_YELLOW);
+    win_present();
+}
+
+// Save / load
+save_set_s("coins",  Bignum.save(coins));
+save_set_s("income", Bignum.save(per_sec));
+save_write("idle.sav");
+
+save_read("idle.sav");
+coins   = Bignum.load(save_get_s("coins",  "0 0"));
+per_sec = Bignum.load(save_get_s("income", "1 0"));</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="example-trail"></a>
+        <h2>Example: Trail Renderer</h2>
+        <p>
+          A visual effects library that maintains a shrinking, fading trail behind any world
+          position. Demonstrates <code>str</code> inside a namespace and a
+          <code>std::vector</code> of namespace-scoped structs in <code>raw{}</code>.
+        </p>
+        <pre data-lang="eris"><code>// trail.ersl
+ns Trail {
+
+str Point {
+    f xv;
+    f yv;
+    f age;
+    f lifetime;
+    u col;
+    f size;
+};
+
+raw {
+    #include &lt;vector&gt;
+    static std::vector&lt;Trail::Point&gt; g_pts;
+    static int32_t g_max = 200;
+}
+
+fn v  set_max(i n)                      { g_max = n; }
+fn v  clear()                           { g_pts.clear(); }
+fn i  count()                           { ret cast(i) g_pts.size(); }
+
+fn v  add(f xv, f yv, f lifetime, f sz, u cv) {
+    chk (cast(i) g_pts.size() gte g_max) {
+        g_pts.erase(g_pts.begin());
+    }
+    Point pt;
+    pt.xv = xv; pt.yv = yv; pt.age = 0.0;
+    pt.lifetime = lifetime; pt.size = sz; pt.col = cv;
+    arr_push(g_pts, pt);
+}
+
+fn v  update(f dt) {
+    i k = cast(i) g_pts.size() - 1;
+    lp (k gte 0) {
+        g_pts[k].age += dt;
+        chk (g_pts[k].age gte g_pts[k].lifetime) {
+            arr_remove(g_pts, k);
+        }
+        k--;
+    }
+}
+
+fn v  draw() {
+    flp (i k = 0; k lt cast(i) g_pts.size(); k++) {
+        f frac = 1.0 - (g_pts[k].age / g_pts[k].lifetime);
+        u cv   = color_darken(g_pts[k].col, cast(f) frac);
+        i r    = cast(i) (g_pts[k].size * frac);
+        chk (r lt 1) { r = 1; }
+        draw_circle_fill(cast(i) g_pts[k].xv, cast(i) g_pts[k].yv, r, cv);
+    }
+}
+
+}</code></pre>
+
+        <pre data-lang="eris"><code>add "trail.ersl";
+
+Trail.set_max(150);
+
+lp (win_is_open()) {
+    f dt = time_delta();
+    Trail.update(dt);
+
+    chk (input_held(MouseBtn.BTN_LEFT)) {
+        Trail.add(cast(f) input_mouse_x(), cast(f) input_mouse_y(),
+                  0.6, 8.0, COL_CYAN);
+    }
+
+    draw_clear(COL_BLACK);
+    Trail.draw();           // draw trail before the player sprite
+    // ... draw player ...
+    win_present();
+}</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="patterns"></a>
+        <h2>Common Patterns</h2>
+
+        <h3>init / shutdown pair</h3>
+        <p>Libraries that allocate resources or require one-time setup should expose explicit <code>init()</code> and <code>shutdown()</code> functions. The host program calls them; the library never auto-initialises.</p>
+        <pre data-lang="eris"><code>fn v init()     { /* set up resources */ }
+fn v shutdown() { /* free resources */ }</code></pre>
+
+        <h3>Opaque handle pattern</h3>
+        <p>For libraries that manage multiple instances (e.g. a sound channel, a HTTP connection), store instances in a fixed C++ array and return integer handles:</p>
+        <pre data-lang="eris"><code>raw {
+    struct Handle { /* ... */ bool used = false; };
+    static Handle g_handles[64];
+
+    int32_t alloc_handle() {
+        for (int32_t k = 0; k &lt; 64; k++)
+            if (!g_handles[k].used) { g_handles[k].used = true; return k; }
+        return -1;
+    }
+    void free_handle(int32_t k) { if (k >= 0 &amp;&amp; k &lt; 64) g_handles[k].used = false; }
+}
+
+fn i  create()     { ret alloc_handle(); }   // returns -1 on failure
+fn v  destroy(i h) { free_handle(h); }</code></pre>
+
+        <h3>Version constant</h3>
+        <p>Include a version constant so calling code can detect library version at compile time:</p>
+        <pre data-lang="eris"><code>const i VERSION_MAJOR = 1;
+const i VERSION_MINOR = 3;</code></pre>
+
+        <h3>Defensive nil check</h3>
+        <p>When an integer handle of <code>-1</code> means "invalid", guard every function that takes a handle:</p>
+        <pre data-lang="eris"><code>fn v  do_thing(i handle) {
+    chk (handle lt 0) { ret; }
+    // safe to proceed
+}</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="generated-output"></a>
+        <h2>Generated Output</h2>
+        <p>
+          Use <code>./eris game.ers --emit</code> to inspect the generated C++ and verify your
+          library is being emitted correctly. A library named <code>MyLib</code> will appear
+          as a C++ namespace block before <code>int main()</code>:
+        </p>
+        <pre data-lang="cpp"><code>// ... stdlib preamble ...
+// ... game library ...
+
+namespace MyLib {
+
+// raw{} content
+static int32_t g_state = 0;
+void ml_set(int32_t v) { g_state = v; }
+int32_t ml_get() { return g_state; }
+
+// const
+constexpr int32_t ML_VERSION = 1;
+
+// str
+struct MyLibData { int32_t val; bool active; };
+
+// fn prototypes
+void init(int32_t start_val);
+int32_t get_val();
+
+// fn definitions
+void init(int32_t start_val) { ml_set(start_val); }
+int32_t get_val() { return ml_get(); }
+
+} // namespace MyLib
+
+// user raw{} blocks ...
+
+int main() {
+    // top-level statements ...
+    return 0;
+}</code></pre>
+      </div>
+
+      
+      <div class="section">
+        <a class="section-anchor" id="pitfalls"></a>
+        <h2>Pitfalls</h2>
+
+        <div class="callout danger">
+          <div class="callout-title">Missing ns block — file is silently skipped</div>
+          <p>If <code>add "lib.ersl"</code> appears to have no effect, verify that <code>ns Name { }</code> is the first token in the file and that no code appears before it. The compiler emits a warning to stderr but does not halt.</p>
+        </div>
+
+        <div class="callout warn">
+          <div class="callout-title">Top-level executable code is silently dropped</div>
+          <p>Statements outside <code>fn</code> bodies inside an <code>ns</code> block are parsed as if they belong to a private <code>main()</code> that never runs. Use <code>fn init()</code> for setup code instead.</p>
+        </div>
+
+        <div class="callout warn">
+          <div class="callout-title">Namespace name is case-sensitive and must be a valid C++ identifier</div>
+          <p>The namespace name is emitted verbatim into C++. It must start with a letter or underscore and contain only alphanumeric characters and underscores. <code>ns My-Lib</code> or <code>ns 2D</code> will produce a C++ compile error.</p>
+        </div>
+
+        <div class="callout warn">
+          <div class="callout-title">Avoid naming the namespace the same as a built-in type</div>
+          <p>Naming your namespace <code>Math</code>, <code>Vec2</code>, <code>Body2D</code>, or any other name already used by the Eris stdlib or game library will cause C++ symbol conflicts.</p>
+        </div>
+
+        <div class="callout warn">
+          <div class="callout-title">Adding the same .ersl file twice causes redefinition errors</div>
+          <p>Like regular <code>.ers</code> files, <code>.ersl</code> files have no include guards. Adding the same library twice emits the namespace block twice, causing C++ redefinition errors. Add each library exactly once.</p>
+        </div>
+
+        <div class="callout info">
+          <div class="callout-title">std::vector of namespace-scoped structs requires the full qualified name in raw{}</div>
+          <p>When declaring a <code>std::vector</code> of a struct that is defined in the same library's <code>raw{}</code> block, use the fully qualified C++ name inside <code>raw{}</code>: <code>std::vector&lt;MyLib::MyStruct&gt;</code>. In Eris <code>fn</code> code, the bare type name <code>MyStruct</code> resolves correctly.</p>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<script>
+const links = document.querySelectorAll('.sidebar-links a');
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      const id = e.target.id;
+      links.forEach(l => { l.classList.toggle('active', l.getAttribute('href') === '#' + id); });
+    }
+  });
+}, { rootMargin: '-20% 0px -70% 0px' });
+document.querySelectorAll('.section-anchor').forEach(a => observer.observe(a));
+</script>
+</body>
+</html>
